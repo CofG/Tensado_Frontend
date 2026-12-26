@@ -82,11 +82,36 @@ const hhmmss = (h: string) => {
   return v.length === 5 ? `${v}:00` : v;
 };
 
+function resolverTipoElemento(s: Solicitud): { tipo_elemento: string; es_mixto: boolean } {
+  const anclajes = s.cantidad_tensados || 0;
+  const arriostres = s.cantidad_arrioste || 0;
+  const pernos = s.cantidad_pernos || 0;
+
+  const tipos: string[] = [];
+  if (anclajes > 0) tipos.push("Tensado");
+  if (pernos > 0) tipos.push("Pernos");
+  if (arriostres > 0) tipos.push("Arriostres");
+
+  if (tipos.length === 0 && Array.isArray(s.nomenclaturas) && s.nomenclaturas.length > 0) {
+    const noms = s.nomenclaturas.map((n) => String(n).toUpperCase());
+    if (noms.some((n) => n.startsWith("ANC-"))) tipos.push("Tensado");
+    if (noms.some((n) => n.startsWith("PER-"))) tipos.push("Pernos");
+    if (noms.some((n) => n.startsWith("ARR-"))) tipos.push("Arriostres");
+  }
+
+  if (tipos.length === 0) return { tipo_elemento: "Elementos", es_mixto: false };
+  return {
+    tipo_elemento: tipos.join(" / "),
+    es_mixto: tipos.length > 1
+  };
+}
+
 function toInterfaz(s: Solicitud): any {
   const obra = obrasById.get(s.obra_id);
   // La solicitud puede incluir anclajes, arriostres y pernos: la cantidad es el total enviado
   const total = (s.cantidad_tensados || 0) + (s.cantidad_arrioste || 0) + (s.cantidad_pernos || 0);
   const resumenTipos = `Anclajes ${s.cantidad_tensados || 0} · Arriostres ${s.cantidad_arrioste || 0} · Pernos ${s.cantidad_pernos || 0}`;
+  const { tipo_elemento, es_mixto } = resolverTipoElemento(s);
   const item = {
     id: s.solicitud_id,
     cliente_id: s.solicitado_por_usuario_id,
@@ -98,11 +123,17 @@ function toInterfaz(s: Solicitud): any {
     hora_tentativa: hhmm(s.hora_solicitada),
     cantidad_tensados: total,
     resumen_tipos: resumenTipos,
+    desglose_elementos: {
+      anclajes: s.cantidad_tensados || 0,
+      arriostres: s.cantidad_arrioste || 0,
+      pernos: s.cantidad_pernos || 0
+    },
     anclajes: s.cantidad_tensados || 0,
     cantidad_arrioste: s.cantidad_arrioste,
     cantidad_pernos: s.cantidad_pernos,
     nomenclaturas: Array.isArray(s.nomenclaturas) ? s.nomenclaturas.join(", ") : s.observaciones_solicitante || "",
-    tipo_elemento: "Tensado",
+    tipo_elemento,
+    es_mixto,
     tipo_programacion: "Día Único",
     estado: estadoParaInterfaz(s.estado),
     fecha_hora_definitiva: desdeIsoConfirmada(s.fecha_hora_confirmada),

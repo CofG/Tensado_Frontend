@@ -8,6 +8,33 @@ import { esVistaAdministrador, tieneAlgunModulo } from "./permisos";
 const AUTH_URL = (import.meta.env.VITE_AUTH_API_URL || "").replace(/\/+$/, "").replace(/\/api$/i, "");
 const SISTEMA_CODIGO = "TENSADO";
 const TOKEN_KEY = "tensado_token";
+const EMPRESAS_KEY = "tensado_empresas_usuarios";
+
+function leerEmpresasLocal(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(EMPRESAS_KEY) || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function guardarEmpresaLocal(usuarioId: number | undefined, email: string | undefined, empresa: string | undefined) {
+  const emp = (empresa || "").trim();
+  if (!emp) return;
+  const mapa = leerEmpresasLocal();
+  if (usuarioId) mapa[`id:${usuarioId}`] = emp;
+  if (email) mapa[`email:${email.trim().toLowerCase()}`] = emp;
+  try {
+    localStorage.setItem(EMPRESAS_KEY, JSON.stringify(mapa));
+  } catch (_) {}
+}
+
+function obtenerEmpresaLocal(usuarioId: number | undefined, email: string | undefined): string {
+  const mapa = leerEmpresasLocal();
+  if (usuarioId && mapa[`id:${usuarioId}`]) return mapa[`id:${usuarioId}`];
+  if (email && mapa[`email:${email.trim().toLowerCase()}`]) return mapa[`email:${email.trim().toLowerCase()}`];
+  return "";
+}
 
 let authToken: string | null = null;
 try {
@@ -124,7 +151,7 @@ export async function apiLogin(identificador: string, password: string) {
       correo: u.email,
       // Vista según los módulos de TENSADO asignados al usuario
       rol: esVistaAdministrador(permisos) ? "ADMINISTRADOR" : "CLIENTE",
-      empresa: "",
+      empresa: (u.empresa || obtenerEmpresaLocal(u.usuario_id, u.email) || "").trim(),
       estado: u.activo ? "ACTIVO" : "INACTIVO",
       obras_asignadas: [] as string[],
       permisos
@@ -208,12 +235,12 @@ async function assertUsuarioTensado(usuarioId: number) {
   }
 }
 
-const mapCliente = (u: { usuario_id: number; nombre: string; email: string; activo: boolean }) => ({
+const mapCliente = (u: { usuario_id: number; nombre: string; email: string; activo: boolean; empresa?: string }) => ({
   id: u.usuario_id,
   nombre: u.nombre,
   correo: u.email,
   contrasena: "",
-  empresa: "",
+  empresa: (u.empresa || obtenerEmpresaLocal(u.usuario_id, u.email) || "").trim(),
   estado: u.activo ? "ACTIVO" : "INACTIVO",
   rol: "CLIENTE",
   obras_asignadas: [] as string[]
@@ -235,15 +262,18 @@ export async function apiActivateUser(userId: number) {
 
 // Crea el usuario en Gestión de Usuarios y le da acceso a TENSADO con rol Cliente.
 // Si la asignación falla, se elimina el usuario para no dejar una cuenta sin acceso.
-async function crearClienteTensado(data: { nombre: string; correo: string; contrasena: string; activo: boolean }) {
+async function crearClienteTensado(data: { nombre: string; correo: string; contrasena: string; empresa?: string; activo: boolean }) {
   const email = data.correo.trim().toLowerCase();
-  const creado = await authRequest<UsuarioApi>("POST", "/api/usuarios", {
+  const empresa = (data.empresa || "").trim();
+  const creado = await authRequest<UsuarioApi & { empresa?: string }>("POST", "/api/usuarios", {
     username: email.split("@")[0],
     nombre: data.nombre.trim(),
     email,
     password: data.contrasena.trim(),
+    ...(empresa ? { empresa } : {}),
     activo: data.activo
   });
+  guardarEmpresaLocal(creado.usuario_id, email, empresa);
   try {
     await authRequest("POST", "/api/asignaciones/usuarios", {
       usuario_id: creado.usuario_id,
@@ -254,29 +284,33 @@ async function crearClienteTensado(data: { nombre: string; correo: string; contr
     await authRequest("DELETE", `/api/usuarios/${creado.usuario_id}`).catch(() => {});
     throw err;
   }
-  return mapCliente({ ...creado, activo: data.activo });
+  return mapCliente({ ...creado, empresa: creado.empresa || empresa, activo: data.activo });
 }
 
 export async function apiSaveAdminClient(payload: any, editingId?: number | null) {
+  const empresa = (payload.empresa || "").trim();
   if (editingId) {
     await assertUsuarioTensado(editingId);
     const body: any = {
       nombre: payload.nombre?.trim(),
       email: payload.correo?.trim().toLowerCase()
     };
+    if (empresa) body.empresa = empresa;
     if (payload.contrasena && payload.contrasena.trim()) body.password = payload.contrasena.trim();
-    const u = await authRequest<UsuarioApi>("PUT", `/api/usuarios/${editingId}`, body);
-    return mapCliente(u);
+    const u = await authRequest<UsuarioApi & { empresa?: string }>("PUT", `/api/usuarios/${editingId}`, body);
+    guardarEmpresaLocal(editingId, body.email, empresa);
+    return mapCliente({ ...u, empresa: u.empresa || empresa });
   }
   return crearClienteTensado({
     nombre: payload.nombre,
     correo: payload.correo,
     contrasena: payload.contrasena,
+    empresa,
     activo: true
   });
 }
 
 // Autoregistro: la cuenta queda inactiva con acceso a TENSADO hasta que un administrador la active
-export async function apiRegisterUser(data: { nombre: string; correo: string; contrasena: string }) {
+export async function apiRegisterUser(data: { nombre: string; correo: string; contrasena: string; empresa?: string }) {
   return crearClienteTensado({ ...data, activo: false });
 }

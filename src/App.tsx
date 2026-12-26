@@ -138,6 +138,8 @@ export interface FlatUnitItem {
   empresa_cliente: string;
   cliente_id: number;
   tipo_elemento: string;
+  es_mixto?: boolean;
+  resumen_tipos?: string;
   cantidad_tensados: number;
   fecha_tentativa: string;
   hora_tentativa: string;
@@ -173,6 +175,8 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
           empresa_cliente: req.empresa_cliente || "Constructora Mandante",
           cliente_id: req.cliente_id,
           tipo_elemento: req.tipo_elemento || "Tensado",
+          es_mixto: req.es_mixto,
+          resumen_tipos: req.resumen_tipos,
           cantidad_tensados: req.cantidad_tensados || 0,
           fecha_tentativa: reqFechaTentativa,
           hora_tentativa: req.hora_tentativa || "08:00",
@@ -353,7 +357,22 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
 };
 
 export const getElementBadge = (tipo: string) => {
-  const norm = (tipo || "").toLowerCase();
+  const partes = (tipo || "")
+    .split(/[/,]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (partes.length > 1) {
+    return (
+      <div className="flex flex-wrap gap-1">
+        {partes.map((p, idx) => (
+          <React.Fragment key={`${p}-${idx}`}>{getElementBadge(p)}</React.Fragment>
+        ))}
+      </div>
+    );
+  }
+
+  const norm = (partes[0] || tipo || "").toLowerCase();
   if (norm.includes("tensado")) {
     return (
       <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded font-mono text-[10px] font-bold uppercase tracking-wide inline-flex items-center gap-1">
@@ -363,13 +382,13 @@ export const getElementBadge = (tipo: string) => {
   } else if (norm.includes("perno")) {
     return (
       <span className="px-2 py-0.5 bg-sky-500/10 text-sky-400 border border-sky-500/20 rounded font-mono text-[10px] font-bold uppercase tracking-wide inline-flex items-center gap-1">
-        🔩 Perno
+        🔩 Pernos
       </span>
     );
   } else if (norm.includes("arriostre") || norm.includes("arrioste") || norm.includes("arr")) {
     return (
       <span className="px-2 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded font-mono text-[10px] font-bold uppercase tracking-wide inline-flex items-center gap-1">
-        📐 Arrioste
+        📐 Arriostres
       </span>
     );
   } else {
@@ -802,6 +821,7 @@ export default function App() {
 
   // Formulario de Creación de Cliente Manual (Solo Admin)
   const [clientNombre, setClientNombre] = useState("");
+  const [clientEmpresa, setClientEmpresa] = useState("");
   const [clientCorreo, setClientCorreo] = useState("");
   const [clientContrasena, setClientContrasena] = useState("");
   const [clientObras, setClientObras] = useState<number[]>([]);
@@ -902,6 +922,7 @@ export default function App() {
 
   // Formulario de Registro
   const [regNombre, setRegNombre] = useState("");
+  const [regEmpresa, setRegEmpresa] = useState("");
   const [regCorreo, setRegCorreo] = useState("");
   const [regContrasena, setRegContrasena] = useState("");
   const [regCargando, setRegCargando] = useState(false);
@@ -1596,7 +1617,7 @@ export default function App() {
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regNombre.trim() || !regCorreo.trim() || !regContrasena.trim()) {
+    if (!regNombre.trim() || !regEmpresa.trim() || !regCorreo.trim() || !regContrasena.trim()) {
       setRegError("Completar todos los campos.");
       return;
     }
@@ -1606,11 +1627,13 @@ export default function App() {
     try {
       await apiRegisterUser({
         nombre: regNombre.trim(),
+        empresa: regEmpresa.trim(),
         correo: regCorreo.trim(),
         contrasena: regContrasena,
       });
       setRegSuccess("¡Registro exitoso! Tu cuenta está en estado PENDIENTE de aprobación por el inspector de obra.");
       setRegNombre("");
+      setRegEmpresa("");
       setRegCorreo("");
       setRegContrasena("");
             // Rellenar login
@@ -1680,8 +1703,8 @@ export default function App() {
 
   const handleCreateOrUpdateClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientNombre.trim() || !clientCorreo.trim()) {
-      alert("Por favor completa los campos requeridos: Nombre y Correo.");
+    if (!clientNombre.trim() || !clientEmpresa.trim() || !clientCorreo.trim()) {
+      alert("Por favor completa los campos requeridos: Nombre, Empresa y Correo.");
       return;
     }
     
@@ -1700,6 +1723,7 @@ export default function App() {
     try {
       const payload: any = {
         nombre: clientNombre.trim(),
+        empresa: clientEmpresa.trim(),
         correo: clientCorreo.trim(),
         obras_asignadas: clientObras
       };
@@ -1712,6 +1736,7 @@ export default function App() {
 
       alert(isEditing ? "¡Cliente actualizado correctamente!" : "¡Cliente creado de forma manual correctamente!");
       setClientNombre("");
+      setClientEmpresa("");
       setClientCorreo("");
       setClientContrasena("");
             setClientObras([]);
@@ -1725,6 +1750,7 @@ export default function App() {
   const handleStartEditClient = (client: any) => {
     setEditingClient(client);
     setClientNombre(client.nombre || "");
+    setClientEmpresa(client.empresa || "");
     setClientCorreo(client.correo || "");
     setClientContrasena("");
     
@@ -2166,6 +2192,18 @@ export default function App() {
             </div>
 
             <div className="space-y-1">
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Empresa</label>
+              <input
+                type="text"
+                required
+                value={regEmpresa}
+                onChange={(e) => setRegEmpresa(e.target.value)}
+                className="w-full text-xs px-3 py-2 bg-[#090d16] border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400"
+                placeholder="Nombre de la empresa / constructora"
+              />
+            </div>
+
+            <div className="space-y-1">
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Correo Electrónico Corporativo</label>
               <input
                 type="email"
@@ -2377,6 +2415,8 @@ export default function App() {
         adminClients={adminClients}
         clientNombre={clientNombre}
         setClientNombre={setClientNombre}
+        clientEmpresa={clientEmpresa}
+        setClientEmpresa={setClientEmpresa}
         clientCorreo={clientCorreo}
         setClientCorreo={setClientCorreo}
         clientContrasena={clientContrasena}
@@ -3160,11 +3200,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-5 space-y-6">
         {/* Resumen del Usuario */}
         <div id="sidebar-user-card" className="bg-[#111827] border border-slate-800 p-3.5 rounded-xl text-left space-y-1.5">
-          <p className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1">
-            {isClient ? "🏗️ Cliente Mandante" : "🛡️ Inspector ITO"}
+          <p className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1 truncate">
+            {isClient ? `🏗️ ${currentUser.empresa || "Cliente"}` : "🛡️ Inspector ITO"}
           </p>
           <h4 className="text-xs font-black text-white font-sans truncate">{currentUser.nombre}</h4>
-          <p className="text-[10px] text-slate-400 truncate">{currentUser.empresa}</p>
+          {!isClient && currentUser.empresa && (
+            <p className="text-[10px] text-slate-400 truncate">{currentUser.empresa}</p>
+          )}
         </div>
 
         {/* Enlaces de Navegación */}
@@ -3410,36 +3452,46 @@ interface ClientContentProps {
 const BannerNovedadesCliente: React.FC<{ novedades: Novedad[]; onDismiss: () => void }> = ({ novedades, onDismiss }) => {
   if (novedades.length === 0) return null;
   return (
-    <div className="space-y-2 w-full">
-      {novedades.map((n) => (
-        <div
-          key={`${n.id}-${n.estado}`}
-          className={`p-3 rounded-xl border text-xs font-mono leading-relaxed font-semibold ${
-            n.estado === "ACEPTADO"
-              ? "bg-emerald-50 border-emerald-400 text-emerald-900"
-              : n.estado === "REVERTIDA"
-              ? "bg-amber-50 border-amber-400 text-amber-900"
-              : "bg-red-50 border-red-400 text-red-900"
-          }`}
-        >
-          {n.estado === "ACEPTADO" && `✅ Tu solicitud #${n.id} (${n.nombre_obra}) fue APROBADA para ${n.fecha_confirmada}.`}
-          {n.estado === "RECHAZADO" && `❌ Tu solicitud #${n.id} (${n.nombre_obra}) fue RECHAZADA. Motivo: ${n.motivo || "Sin motivo indicado"}.`}
-          {n.estado === "CANCELADA" && `⚠️ Tu solicitud #${n.id} (${n.nombre_obra}) fue CANCELADA.${n.motivo ? ` Nota: ${n.motivo}` : ""}`}
-          {n.estado === "REVERTIDA" && `↩️ La aprobación de tu solicitud #${n.id} (${n.nombre_obra}) fue revertida y queda PENDIENTE de una nueva revisión.`}
+    <div className="relative z-20 bg-[#0d1527] border border-amber-400/30 rounded-2xl p-4 sm:p-5 space-y-3 w-full shadow-lg">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-800">
+        <div className="flex items-center gap-2">
+          <Bell className="w-4 h-4 text-amber-400 shrink-0" />
+          <span className="text-xs font-extrabold text-white font-mono uppercase tracking-wider">
+            Novedades en tus solicitudes ({novedades.length})
+          </span>
         </div>
-      ))}
-      <button
-        type="button"
-        onClick={onDismiss}
-        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg cursor-pointer"
-      >
-        Entendido
-      </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="relative z-20 self-start sm:self-auto px-4 py-2 bg-amber-400 hover:bg-amber-500 active:bg-amber-600 text-slate-950 text-xs font-black rounded-lg transition cursor-pointer shadow-sm"
+        >
+          Entendido
+        </button>
+      </div>
+      <div className="space-y-2">
+        {novedades.map((n) => (
+          <div
+            key={`${n.id}-${n.estado}`}
+            className={`p-3 rounded-xl border text-xs font-mono leading-relaxed font-semibold ${
+              n.estado === "ACEPTADO"
+                ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-200"
+                : n.estado === "REVERTIDA"
+                ? "bg-amber-950/50 border-amber-500/40 text-amber-200"
+                : "bg-rose-950/50 border-rose-500/40 text-rose-200"
+            }`}
+          >
+            {n.estado === "ACEPTADO" && `✅ Tu solicitud #${n.id} (${n.nombre_obra}) fue APROBADA para ${n.fecha_confirmada}.`}
+            {n.estado === "RECHAZADO" && `❌ Tu solicitud #${n.id} (${n.nombre_obra}) fue RECHAZADA. Motivo: ${n.motivo || "Sin motivo indicado"}.`}
+            {n.estado === "CANCELADA" && `⚠️ Tu solicitud #${n.id} (${n.nombre_obra}) fue CANCELADA.${n.motivo ? ` Nota: ${n.motivo}` : ""}`}
+            {n.estado === "REVERTIDA" && `↩️ La aprobación de tu solicitud #${n.id} (${n.nombre_obra}) fue revertida y queda PENDIENTE de una nueva revisión.`}
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
 
-// Envuelve la vista del cliente y muestra los avisos antes del contenido
+// Envuelve la vista del cliente y muestra los avisos solo en la vista principal
 export const ClientContent: React.FC<ClientContentProps> = (props) => {
   const [versionAvisos, setVersionAvisos] = React.useState(0);
   const novedades = React.useMemo(
@@ -3451,9 +3503,10 @@ export const ClientContent: React.FC<ClientContentProps> = (props) => {
     marcarNovedadesVistas(novedades);
     setVersionAvisos((v) => v + 1);
   };
+  const mostrarBannerNovedades = props.activeTab === "nueva_solicitud";
   return (
     <>
-      <BannerNovedadesCliente novedades={novedades} onDismiss={descartar} />
+      {mostrarBannerNovedades && <BannerNovedadesCliente novedades={novedades} onDismiss={descartar} />}
       <ClientContentBase {...props} />
     </>
   );
@@ -4055,18 +4108,18 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
 
     case "notificaciones":
       return (
-        <div className="bg-[#0d1527] border border-slate-800 rounded-2xl p-6 md:p-8 text-left space-y-6 shadow-xl w-full mx-auto">
-          <div className="flex justify-between items-center pb-4 border-b border-slate-800">
+        <div className="bg-[#0d1527] border border-slate-800 rounded-2xl p-5 sm:p-6 md:p-8 text-left space-y-6 shadow-xl w-full mx-auto">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 pb-4 border-b border-slate-800">
             <div>
               <h3 className="text-base font-extrabold text-white font-mono uppercase tracking-wider flex items-center gap-2.5">
-                <Bell className="w-5 h-5 text-amber-400" /> Centro de Alertas y Resoluciones
+                <Bell className="w-5 h-5 text-amber-400 shrink-0" /> Centro de Alertas y Resoluciones
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Recibe dictámenes inmediatos de aprobación, rechazo o cambios de tus planificaciones.
               </p>
             </div>
             {unreadNotifCount > 0 && (
-              <span className="px-3 py-1 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-full font-mono text-xs font-bold">
+              <span className="self-start sm:self-auto px-3 py-1 bg-rose-500/15 text-rose-300 border border-rose-500/30 rounded-full font-mono text-xs font-bold">
                 {unreadNotifCount} nuevas
               </span>
             )}
@@ -4171,6 +4224,8 @@ interface AdminContentProps {
   adminClients: any[];
   clientNombre: string;
   setClientNombre: (v: string) => void;
+  clientEmpresa: string;
+  setClientEmpresa: (v: string) => void;
   clientCorreo: string;
   setClientCorreo: (v: string) => void;
   clientContrasena: string;
@@ -4231,6 +4286,8 @@ export const AdminContent: React.FC<AdminContentProps> = ({
   adminClients,
   clientNombre,
   setClientNombre,
+  clientEmpresa,
+  setClientEmpresa,
   clientCorreo,
   setClientCorreo,
   clientContrasena,
@@ -4767,7 +4824,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                       {item.nomenclaturas && (
                         <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-[11px]">
                           <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest mb-1">
-                            Identificadores de {item.tipo_elemento || "Puntos"} ({item.cantidad_tensados}):
+                            Identificadores de {item.es_mixto ? "Elementos" : (item.tipo_elemento || "Elementos")} ({item.cantidad_tensados}):
                           </p>
                           <p className="text-[11px] font-mono text-red-700 font-extrabold break-all">
                             🏷️ {getCleanNomenclaturasList(item.nomenclaturas)}
@@ -4776,7 +4833,11 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                       )}
 
                       <div className="flex justify-between items-center text-[10px] text-slate-500 font-mono pt-2 border-t border-slate-150">
-                        <span className="text-slate-600 font-bold">{item.tipo_elemento || "Puntos"}: {item.cantidad_tensados} pts ({item.tipo_programacion === "Semana Completa" ? `Semanal` : "Día Único"})</span>
+                        <span className="text-slate-600 font-bold">
+                          {item.es_mixto && item.resumen_tipos
+                            ? `${item.resumen_tipos} (${item.tipo_programacion === "Semana Completa" ? "Semanal" : "Día Único"})`
+                            : `${item.tipo_elemento || "Elementos"}: ${item.cantidad_tensados} pts (${item.tipo_programacion === "Semana Completa" ? "Semanal" : "Día Único"})`}
+                        </span>
                         <span className="bg-red-50 px-2.5 py-0.5 rounded text-red-700 border border-red-200 font-bold">Tentativo: {item.fecha_tentativa} {item.hora_tentativa} hrs</span>
                       </div>
                     </button>
@@ -4820,7 +4881,12 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                     <p className="text-slate-600">Día Planificado: <strong className="text-red-700 uppercase font-mono font-bold">📅 {adminSelected.dayName}</strong></p>
                   )}
                   <p className="text-slate-600">Tentativo: <strong className="text-red-700 font-mono font-bold">{adminSelected.fecha_tentativa} a las {adminSelected.hora_tentativa} hrs</strong></p>
-                  <p className="text-slate-600">Puntos: <strong className="text-red-700 font-mono font-bold">{adminSelected.cantidad_tensados} puntos ({adminSelected.tipo_elemento || "Tensado"})</strong></p>
+                  <p className="text-slate-600">
+                    Puntos:{" "}
+                    <strong className="text-red-700 font-mono font-bold">
+                      {adminSelected.cantidad_tensados} puntos ({adminSelected.es_mixto && adminSelected.resumen_tipos ? adminSelected.resumen_tipos : (adminSelected.tipo_elemento || "Elementos")})
+                    </strong>
+                  </p>
                   <p className="text-slate-600">Rango original: <strong className="text-slate-700 font-bold font-mono">{adminSelected.tipo_programacion || "Día Único"}</strong></p>
                   <div className="text-slate-600 font-mono text-[10px] bg-white p-1.5 rounded mt-1.5 border border-slate-200 leading-tight">
                     Nom: <span className="text-slate-800 font-bold">{getCleanNomenclaturasList(adminSelected.nomenclaturas) || "S/N"}</span>
@@ -5176,6 +5242,18 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                     onChange={(e) => setClientNombre(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-sans"
                     placeholder="Ej. Ing. Carlos Pérez"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase block">Empresa</label>
+                  <input
+                    type="text"
+                    required
+                    value={clientEmpresa}
+                    onChange={(e) => setClientEmpresa(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-sans"
+                    placeholder="Nombre de la empresa / constructora"
                   />
                 </div>
 
