@@ -1502,12 +1502,6 @@ export default function App() {
 
   // Sincronizar por defecto el tab seleccionado de acuerdo al rol
   useEffect(() => {
-    // -------------------------------------
-    // MODIFICADO - Gary Choquehuanca
-    // Soluciona: el menú quedaba abierto tapando el Dashboard al volver a iniciar sesión.
-    // -------------------------------------
-    setSidebarOpen(false);
-    // ------------------- FIN MODIFICACION -------------------
     if (currentUser) {
       // Primera pestaña permitida por sus módulos ("" si no tiene ninguna)
       setActiveTab(pestanasPermitidas(currentUser.permisos)[0] ?? "");
@@ -2957,14 +2951,6 @@ export default function App() {
 
       {/* CUERPO CENTRAL RESPONSIVO WEB (DASHBOARD) */}
       <div className="flex-grow flex flex-col md:flex-row w-full max-w-none px-4 md:px-8 xl:px-12 mx-auto">
-        {/* -------------------------------------
-            MODIFICADO - Gary Choquehuanca
-            Soluciona: en el celular el menú se cierra al tocar fuera de él.
-            ------------------------------------- */}
-        {currentUser && sidebarOpen && (
-          <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-30 bg-black/40 md:hidden" />
-        )}
-        {/* ------------------- FIN MODIFICACION ------------------- */}
         {currentUser && (
           <Sidebar
             currentUser={currentUser}
