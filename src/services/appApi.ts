@@ -12,7 +12,7 @@ import {
   apiActivateUser,
   apiSaveAdminClient,
   apiRegisterUser,
-  apiListUsuariosTensado
+  obtenerEmpresaLocal, apiListUsuariosTensado
 } from "./apiService";
 import {
   tensadoListObras,
@@ -44,6 +44,7 @@ const obrasById = new Map<number, Obra>();
 const solicitudObra = new Map<number, number>();
 const solicitudesPrevias = new Map<number, any>();
 const nombresUsuarios = new Map<number, string>();
+const empresasUsuarios = new Map<number, string>(); // MODIFICADO - Gary Choquehuanca: empresa de cada cliente
 
 async function listarTodo<T>(fetchPage: (skip: number, limit: number) => Promise<T[]>): Promise<T[]> {
   const LIMIT = 100;
@@ -116,7 +117,7 @@ function toInterfaz(s: Solicitud): any {
     id: s.solicitud_id,
     cliente_id: s.solicitado_por_usuario_id,
     nombre_cliente: nombresUsuarios.get(s.solicitado_por_usuario_id) || `Cliente #${s.solicitado_por_usuario_id}`,
-    empresa_cliente: "",
+    empresa_cliente: empresasUsuarios.get(s.solicitado_por_usuario_id) || "", // MODIFICADO - Gary Choquehuanca: antes se enviaba vacía
     obra_id: s.obra_id,
     nombre_obra: obra?.nombre_obra || `Obra #${s.obra_id}`,
     fecha_tentativa: s.fecha_solicitada,
@@ -152,7 +153,15 @@ async function cargarSolicitudes(): Promise<any[]> {
   const obras = await obtenerObras();
   try {
     const usuarios = await apiListUsuariosTensado();
-    usuarios.forEach((u) => nombresUsuarios.set(u.usuario_id, u.nombre));
+    // -------------------------------------
+    // MODIFICADO - Gary Choquehuanca
+    // Soluciona: guarda la empresa de cada cliente para Bandeja, Dashboard y Planilla.
+    // -------------------------------------
+    usuarios.forEach((u) => {
+      nombresUsuarios.set(u.usuario_id, u.nombre);
+      empresasUsuarios.set(u.usuario_id, (u.empresa || obtenerEmpresaLocal(u.usuario_id, u.email) || "").trim());
+    });
+    // ------------------- FIN MODIFICACION -------------------
   } catch (_) {
     // Un cliente puede no tener acceso al listado de usuarios
   }

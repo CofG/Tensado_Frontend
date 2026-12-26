@@ -172,7 +172,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
           parentId: req.id,
           nombre_obra: req.nombre_obra,
           nombre_cliente: req.nombre_cliente || "Cliente",
-          empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+          empresa_cliente: req.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
           cliente_id: req.cliente_id,
           tipo_elemento: req.tipo_elemento || "Tensado",
           es_mixto: req.es_mixto,
@@ -202,7 +202,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
                   parentId: req.id,
                   nombre_obra: req.nombre_obra,
                   nombre_cliente: req.nombre_cliente || "Cliente",
-                  empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                  empresa_cliente: req.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
                   cliente_id: req.cliente_id,
                   tipo_elemento: el.tipo || "Tensado",
                   cantidad_tensados: el.puntos || 0,
@@ -234,7 +234,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
                   parentId: req.id,
                   nombre_obra: req.nombre_obra,
                   nombre_cliente: req.nombre_cliente || "Cliente",
-                  empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                  empresa_cliente: req.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
                   cliente_id: req.cliente_id,
                   tipo_elemento: el.tipo || "Tensado",
                   cantidad_tensados: el.puntos || 0,
@@ -278,7 +278,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
         parentId: req.id,
         nombre_obra: req.nombre_obra,
         nombre_cliente: req.nombre_cliente || "Cliente",
-        empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+        empresa_cliente: req.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
         cliente_id: req.cliente_id,
         tipo_elemento: req.tipo_elemento || "Tensado",
         cantidad_tensados: req.cantidad_tensados || 0,
@@ -304,7 +304,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
                 parentId: req.id,
                 nombre_obra: req.nombre_obra,
                 nombre_cliente: req.nombre_cliente || "Cliente",
-                empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                empresa_cliente: req.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
                 cliente_id: req.cliente_id,
                 tipo_elemento: el.tipo || "Tensado",
                 cantidad_tensados: el.puntos || 0,
@@ -334,7 +334,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
                 parentId: req.id,
                 nombre_obra: req.nombre_obra,
                 nombre_cliente: req.nombre_cliente || "Cliente",
-                empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                empresa_cliente: req.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
                 cliente_id: req.cliente_id,
                 tipo_elemento: el.tipo || "Tensado",
                 cantidad_tensados: el.puntos || 0,
@@ -1380,7 +1380,7 @@ export default function App() {
                 const row = [
                   item.id,
                   (item.nombre_cliente || currentUser?.nombre || ""),
-                  (item.empresa_cliente || currentUser?.empresa || ""),
+                  (item.empresa_cliente || ""), // MODIFICADO - Gary Choquehuanca: el Excel lleva la empresa de cada cliente
                   (item.nombre_obra || ""),
                   el.fecha || item.fecha_tentativa,
                   el.hora || item.hora_tentativa,
@@ -1419,7 +1419,7 @@ export default function App() {
                   const row = [
                     item.id,
                     (item.nombre_cliente || currentUser?.nombre || ""),
-                    (item.empresa_cliente || currentUser?.empresa || ""),
+                    (item.empresa_cliente || ""), // MODIFICADO - Gary Choquehuanca: el Excel lleva la empresa de cada cliente
                     (item.nombre_obra || ""),
                     item.fecha_tentativa,
                     `${day} - ${el.hora || "08:00"}`,
@@ -1466,7 +1466,7 @@ export default function App() {
         const row = [
           item.id,
           (item.nombre_cliente || currentUser?.nombre || ""),
-          (item.empresa_cliente || currentUser?.empresa || ""),
+          (item.empresa_cliente || ""), // MODIFICADO - Gary Choquehuanca: el Excel lleva la empresa de cada cliente
           (item.nombre_obra || ""),
           item.fecha_tentativa,
           item.hora_tentativa,
@@ -1502,6 +1502,12 @@ export default function App() {
 
   // Sincronizar por defecto el tab seleccionado de acuerdo al rol
   useEffect(() => {
+    // -------------------------------------
+    // MODIFICADO - Gary Choquehuanca
+    // Soluciona: el menú quedaba abierto tapando el Dashboard al volver a iniciar sesión.
+    // -------------------------------------
+    setSidebarOpen(false);
+    // ------------------- FIN MODIFICACION -------------------
     if (currentUser) {
       // Primera pestaña permitida por sus módulos ("" si no tiene ninguna)
       setActiveTab(pestanasPermitidas(currentUser.permisos)[0] ?? "");
@@ -2899,7 +2905,11 @@ export default function App() {
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col justify-between">
       
       {/* SECCIÓN CABECERA UNIFICADA DE LOGÍSTICA */}
-      <header className="px-6 py-4 bg-gradient-to-r from-red-700 to-red-600 border-b border-red-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
+      {/* -------------------------------------
+          MODIFICADO - Gary Choquehuanca
+          Soluciona: cabecera compacta en el celular.
+          ------------------------------------- */}
+      <header className="px-4 py-3 md:px-6 md:py-4 bg-gradient-to-r from-red-700 to-red-600 border-b border-red-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
         <div className="flex items-center gap-3.5">
           {currentUser && (
             <button
@@ -2920,19 +2930,19 @@ export default function App() {
               <span className="w-2 h-2 bg-white rounded-full block animate-pulse"></span>
               <h1 className="text-sm md:text-base font-black tracking-wider text-white font-mono uppercase flex items-center flex-wrap gap-2">
                 <span className="text-white drop-shadow-sm">TENSADO BATALLA DE JUNIN</span>
-                <span className="text-white font-extrabold text-[9px] md:text-[10px] uppercase bg-white/20 border border-white/40 px-2 py-0.5 rounded shadow-sm tracking-wide">
+                <span className="hidden md:inline text-white font-extrabold text-[9px] md:text-[10px] uppercase bg-white/20 border border-white/40 px-2 py-0.5 rounded shadow-sm tracking-wide">
                   PLATAFORMA WEB INTEGRADA
                 </span>
               </h1>
             </div>
-            <p className="text-[9px] md:text-[10px] uppercase tracking-widest text-red-100 font-mono mt-0.5">
+            <p className="hidden md:block text-[9px] md:text-[10px] uppercase tracking-widest text-red-100 font-mono mt-0.5">
               SISTEMA DE ASISTENCIA, PROGRAMACIÓN Y SEGUIMIENTO LOGÍSTICO DE ANCLAJES.
             </p>
           </div>
         </div>
         
         {/* Estado de Producción y Diagnóstico de Base de Datos */}
-        <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono">
+        <div className="hidden md:flex flex-wrap items-center gap-3 text-[10px] font-mono">
           <button
             onClick={runDiagnostics}
             className="px-3 py-1.5 bg-white text-slate-900 hover:bg-slate-100 rounded-lg flex items-center gap-1.5 shadow font-bold uppercase transition cursor-pointer"
@@ -2943,9 +2953,18 @@ export default function App() {
           </button>
         </div>
       </header>
+      {/* ------------------- FIN MODIFICACION ------------------- */}
 
       {/* CUERPO CENTRAL RESPONSIVO WEB (DASHBOARD) */}
       <div className="flex-grow flex flex-col md:flex-row w-full max-w-none px-4 md:px-8 xl:px-12 mx-auto">
+        {/* -------------------------------------
+            MODIFICADO - Gary Choquehuanca
+            Soluciona: en el celular el menú se cierra al tocar fuera de él.
+            ------------------------------------- */}
+        {currentUser && sidebarOpen && (
+          <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-30 bg-black/40 md:hidden" />
+        )}
+        {/* ------------------- FIN MODIFICACION ------------------- */}
         {currentUser && (
           <Sidebar
             currentUser={currentUser}
@@ -3452,7 +3471,7 @@ interface ClientContentProps {
 const BannerNovedadesCliente: React.FC<{ novedades: Novedad[]; onDismiss: () => void }> = ({ novedades, onDismiss }) => {
   if (novedades.length === 0) return null;
   return (
-    <div className="relative z-20 bg-[#0d1527] border border-amber-400/30 rounded-2xl p-4 sm:p-5 space-y-3 w-full shadow-lg">
+    <div className="relative z-20 mb-4 bg-[#0d1527] border border-amber-400/30 rounded-2xl p-4 sm:p-5 space-y-3 w-full shadow-lg">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-800">
         <div className="flex items-center gap-2">
           <Bell className="w-4 h-4 text-amber-400 shrink-0" />
@@ -3468,16 +3487,20 @@ const BannerNovedadesCliente: React.FC<{ novedades: Novedad[]; onDismiss: () => 
           Entendido
         </button>
       </div>
+      {/* -------------------------------------
+          MODIFICADO - Gary Choquehuanca
+          Soluciona: colores legibles en los avisos de solicitudes.
+          ------------------------------------- */}
       <div className="space-y-2">
         {novedades.map((n) => (
           <div
             key={`${n.id}-${n.estado}`}
             className={`p-3 rounded-xl border text-xs font-mono leading-relaxed font-semibold ${
               n.estado === "ACEPTADO"
-                ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-200"
+                ? "bg-emerald-50 border-emerald-400 text-emerald-900"
                 : n.estado === "REVERTIDA"
-                ? "bg-amber-950/50 border-amber-500/40 text-amber-200"
-                : "bg-rose-950/50 border-rose-500/40 text-rose-200"
+                ? "bg-amber-50 border-amber-400 text-amber-900"
+                : "bg-red-50 border-red-400 text-red-900"
             }`}
           >
             {n.estado === "ACEPTADO" && `✅ Tu solicitud #${n.id} (${n.nombre_obra}) fue APROBADA para ${n.fecha_confirmada}.`}
@@ -3487,6 +3510,7 @@ const BannerNovedadesCliente: React.FC<{ novedades: Novedad[]; onDismiss: () => 
           </div>
         ))}
       </div>
+      {/* ------------------- FIN MODIFICACION ------------------- */}
     </div>
   );
 };
@@ -4006,7 +4030,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
 
     case "mis_solicitudes":
       return (
-        <div className="bg-[#0d1527] border border-slate-800 rounded-2xl p-6 md:p-8 text-left space-y-6 shadow-xl w-full">
+        <div className="bg-[#0d1527] border border-slate-800 rounded-2xl p-4 md:p-8 text-left space-y-4 md:space-y-6 shadow-xl w-full">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-slate-800">
             <div>
               <h3 className="text-base font-extrabold text-white font-mono uppercase tracking-wider flex items-center gap-2.5">
@@ -4032,7 +4056,53 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
               No has registrado ninguna solicitud de programación todavía.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* -------------------------------------
+                MODIFICADO - Gary Choquehuanca
+                Soluciona: Mis Solicitudes ordenada en tarjetas en el celular.
+                ------------------------------------- */}
+            <div className="md:hidden space-y-3">
+              {getAllIndividualItems(clientHistory).map((item) => (
+                <article key={item.id} className="solicitud-card bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs shadow-sm">
+                  <div className="flex justify-between items-start gap-2">
+                    <p className="min-w-0 font-bold text-slate-900 text-sm leading-tight break-words">
+                      <span className="font-mono text-red-700">#{item.parentRequest?.id || item.id}</span> {item.nombre_obra}
+                    </p>
+                    <div className="shrink-0">{renderBadgeHTML(item.estado)}</div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {getElementBadge(item.tipo_elemento)}
+                    <span className="font-mono font-bold text-red-700">{item.cantidad_tensados} pts</span>
+                  </div>
+                  <p className="font-mono font-bold text-slate-800">📅 {item.fecha_tentativa} · ⏰ {item.hora_tentativa} hrs</p>
+                  {item.nomenclaturas && (
+                    <p className="font-mono text-[11px] text-slate-600 break-words">IDs: {item.nomenclaturas}</p>
+                  )}
+                  <div className="flex items-end justify-between gap-3 pt-2 border-t border-slate-200">
+                    <div className="min-w-0 text-[11px]">
+                      {item.parentRequest?.fecha_hora_definitiva ? (
+                        <p className="font-bold text-emerald-700">✓ Confirmado: {item.parentRequest.fecha_hora_definitiva}</p>
+                      ) : (
+                        <p className="italic text-slate-500">
+                          {item.estado === "PENDIENTE" ? "Pendiente de dictamen" : "Sin fecha confirmada"}
+                        </p>
+                      )}
+                      {(item.parentRequest?.notas_admin || item.parentRequest?.motivo_rechazo) && (
+                        <p className="italic text-slate-600 break-words">"{item.parentRequest.notas_admin || item.parentRequest.motivo_rechazo}"</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => handleStartEdit(item)}
+                      className="shrink-0 px-3 py-2 bg-amber-50 text-amber-800 border border-amber-300 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                    >
+                      <Edit className="w-3 h-3" /> {item.estado === "PENDIENTE" ? "Editar" : "Ver detalle"}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {/* ------------------- FIN MODIFICACION ------------------- */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[700px] text-xs font-mono">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400 uppercase text-[10px] tracking-wider bg-slate-900/40">
@@ -4102,6 +4172,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       );
@@ -4131,18 +4202,22 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
             </div>
           ) : (
             <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+              {/* -------------------------------------
+                  MODIFICADO - Gary Choquehuanca
+                  Soluciona: notificaciones legibles y sin desborde en el celular.
+                  ------------------------------------- */}
               {notificaciones.map((notif) => (
                 <div
                   key={notif.id}
                   onClick={() => { if (!notif.leida) markNotificationAsRead(notif.id); }}
                   className={`p-4 rounded-xl border transition-all duration-150 ${
                     notif.leida
-                      ? "bg-[#111827]/40 border-slate-800/80 text-slate-400"
-                      : "bg-[#1e1b4b]/20 border-amber-400/30 text-white cursor-pointer shadow-lg shadow-amber-400/5 hover:border-amber-400/50"
+                      ? "bg-white border-slate-200 text-slate-600"
+                      : "bg-amber-50 border-amber-300 text-slate-900 cursor-pointer shadow-sm hover:border-amber-400"
                   }`}
                 >
-                  <div className="flex justify-between items-start gap-4 text-xs font-mono">
-                    <div className="space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-3 text-xs font-mono">
+                    <div className="space-y-1.5 min-w-0">
                       <div className="flex items-center gap-2">
                         {!notif.leida && <span className="w-2 h-2 rounded-full bg-amber-400 block animate-ping"></span>}
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
@@ -4172,6 +4247,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                   </div>
                 </div>
               ))}
+              {/* ------------------- FIN MODIFICACION ------------------- */}
             </div>
           )}
         </div>
@@ -4312,86 +4388,6 @@ export const AdminContent: React.FC<AdminContentProps> = ({
   const pendingRequestsCount = dayFlatItems.filter(item => item.estado === "PENDIENTE").length;
   const uniqueClients = Array.from(new Set(dayFlatItems.map(item => item.cliente_id))).length;
 
-  const handleUpdateIndividualItemStatus = async (item: FlatUnitItem, newStatus: string) => {
-    if (!puedeDictaminar(currentUser?.permisos, newStatus)) {
-      alert(`No tienes permiso para dejar la solicitud como ${newStatus}.`);
-      return;
-    }
-    try {
-      let updatedNomenclaturas = "";
-      let finalParentStatus = item.parentRequest.estado;
-
-      if (item.tipo_programacion === "Día Único") {
-        updatedNomenclaturas = item.parentRequest.nomenclaturas || "";
-        finalParentStatus = newStatus === "ACEPTADO" ? "APROBADO" : "RECHAZADO";
-      } else {
-        const trimmedNoms = (item.parentRequest.nomenclaturas || "").trim();
-        if (trimmedNoms.startsWith("[")) {
-          try {
-            const list = JSON.parse(trimmedNoms);
-            if (Array.isArray(list)) {
-              const updatedList = list.map((el: any, idx: number) => {
-                const targetSuffix = `_custom_${el.id || idx}`;
-                const matchById = item.id.endsWith(targetSuffix);
-                const matchByProps = el.tipo === item.tipo_elemento &&
-                                     el.hora === item.hora_tentativa &&
-                                     el.fecha === item.fecha_tentativa &&
-                                     el.nomenclaturas === item.nomenclaturas;
-                if (matchById || matchByProps) {
-                  return { ...el, estado: newStatus === "ACEPTADO" ? "APROBADO" : "RECHAZADO" };
-                }
-                return el;
-              });
-              updatedNomenclaturas = JSON.stringify(updatedList);
-              finalParentStatus = "ACEPTADO";
-            }
-          } catch (e) {
-            console.error("Error parsing new format list in inline status change", e);
-            alert("Error al procesar la programación semanal.");
-            return;
-          }
-        } else {
-          const schedule = parseWeeklySchedule(item.parentRequest.nomenclaturas);
-          if (schedule && item.dayName) {
-            schedule[item.dayName] = (schedule[item.dayName] || []).map((el: any) => {
-              if (el.tipo === item.tipo_elemento && el.hora === item.hora_tentativa && el.nomenclaturas === item.nomenclaturas) {
-                return { ...el, estado: newStatus === "ACEPTADO" ? "APROBADO" : "RECHAZADO" };
-              }
-              return el;
-            });
-            updatedNomenclaturas = JSON.stringify(schedule);
-
-            if (newStatus === "ACEPTADO") {
-              finalParentStatus = "ACEPTADO";
-            }
-          } else {
-            alert("Error al procesar la programación semanal.");
-            return;
-          }
-        }
-      }
-
-      await apiUpdateSolicitud(item.parentId, {
-        nombre_obra: item.parentRequest.nombre_obra,
-        fecha_tentativa: item.parentRequest.fecha_tentativa,
-        hora_tentativa: item.parentRequest.hora_tentativa,
-        cantidad_tensados: item.parentRequest.cantidad_tensados,
-        nomenclaturas: updatedNomenclaturas,
-        fecha_hora_definitiva: item.parentRequest.fecha_hora_definitiva || `${item.fecha_tentativa} ${item.hora_tentativa}:00`,
-        notas_admin: item.parentRequest.notas_admin || "Aprobación individual desde el panel.",
-        estado: finalParentStatus,
-        tipo_elemento: item.parentRequest.tipo_elemento,
-        tipo_programacion: item.parentRequest.tipo_programacion
-      });
-
-      alert(`¡Elemento actualizado a ${newStatus === "ACEPTADO" ? "APROBADO" : "RECHAZADO"} correctamente!`);
-      if (fetchAdminRequests) fetchAdminRequests();
-      if (fetchBackendState) fetchBackendState();
-    } catch (err: any) {
-      alert("Error: " + err.message);
-    }
-  };
-
   // Alertas críticas globales (Schedules en las próximas 48 horas de la fecha de hoy simulada "2026-06-25")
   const upcomingAlerts = adminRequests.filter(
     (item) =>
@@ -4420,7 +4416,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
     if (!clientGroups[key]) {
       clientGroups[key] = {
         cliente: item.nombre_cliente || "Cliente Desconocido",
-        empresa: item.empresa_cliente || "Constructora Mandante",
+        empresa: item.empresa_cliente || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: muestra la empresa real del cliente
         obra: item.nombre_obra || "Obra sin especificar",
         items: [],
         totalPoints: 0
@@ -4435,6 +4431,10 @@ export const AdminContent: React.FC<AdminContentProps> = ({
       return (
         <div className="space-y-6 w-full text-left">
           {/* Notificaciones y recordatorios críticos del Administrador */}
+          {/* -------------------------------------
+              MODIFICADO - Gary Choquehuanca
+              Soluciona: alerta, tarjetas y calendario compactos en el celular.
+              ------------------------------------- */}
           {upcomingAlerts.length > 0 && (
             <div className="bg-red-50 border border-red-200 p-4 rounded-xl text-left space-y-3">
               <div className="flex items-center gap-2">
@@ -4443,12 +4443,12 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                   ⚠️ ALERTA DE PROXIMIDAD ITO (PRÓXIMAS 48 HORAS)
                 </h4>
               </div>
-              <p className="text-xs text-slate-700 pl-7">
+              <p className="text-xs text-slate-700 sm:pl-7">
                 Se detectaron <strong className="text-slate-900">{upcomingAlerts.length} programaciones</strong> registradas para tensar en las próximas 48 horas:
               </p>
-              <div className="space-y-1.5 pl-7 text-[11px] font-mono">
+              <div className="space-y-1.5 sm:pl-7 text-[11px] font-mono max-h-36 overflow-y-auto sm:max-h-none">
                 {upcomingAlerts.map((alertItem) => (
-                  <div key={alertItem.id} className="bg-white p-2 rounded border border-red-200 flex justify-between items-center shadow-xs">
+                  <div key={alertItem.id} className="bg-white p-2 rounded border border-red-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 shadow-xs">
                     <span className="text-slate-800">🏗️ <strong>{alertItem.nombre_obra}</strong> ({alertItem.nombre_cliente} - {alertItem.empresa_cliente})</span>
                     <span className="text-red-700 font-bold">{alertItem.fecha_tentativa} a las {alertItem.hora_tentativa} hrs ({alertItem.cantidad_tensados} pts)</span>
                   </div>
@@ -4458,65 +4458,65 @@ export const AdminContent: React.FC<AdminContentProps> = ({
           )}
 
           {/* Tarjetas de KPIs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-slate-200 p-4 rounded-xl text-left flex items-center justify-between shadow-sm">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold">Puntos Planificados (Día)</p>
-                <h3 className="text-2xl font-black text-red-600 font-mono">{totalPoints}</h3>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+            <div className="bg-white border border-slate-200 p-3 sm:p-4 rounded-xl text-left flex items-start sm:items-center justify-between gap-2 shadow-sm">
+              <div className="space-y-1 min-w-0">
+                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-normal sm:tracking-widest leading-tight font-bold">Puntos Planificados (Día)</p>
+                <h3 className="text-xl sm:text-2xl font-black text-red-600 font-mono">{totalPoints}</h3>
                 <p className="text-[9px] text-slate-500 font-mono">Día: {filterDate}</p>
               </div>
-              <div className="w-10 h-10 bg-red-50 text-red-600 rounded-lg flex items-center justify-center font-black text-lg font-mono border border-red-200">
+              <div className="hidden sm:flex w-10 h-10 bg-red-50 text-red-600 rounded-lg items-center justify-center font-black text-lg font-mono border border-red-200">
                 #
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 p-4 rounded-xl text-left flex items-center justify-between shadow-sm">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold">Servicios Aceptados (Día)</p>
-                <h3 className="text-2xl font-black text-emerald-600 font-mono">{approvedSchedulesCount}</h3>
+            <div className="bg-white border border-slate-200 p-3 sm:p-4 rounded-xl text-left flex items-start sm:items-center justify-between gap-2 shadow-sm">
+              <div className="space-y-1 min-w-0">
+                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-normal sm:tracking-widest leading-tight font-bold">Servicios Aceptados (Día)</p>
+                <h3 className="text-xl sm:text-2xl font-black text-emerald-600 font-mono">{approvedSchedulesCount}</h3>
                 <p className="text-[9px] text-slate-500 font-mono">Aprobados para el {filterDate}</p>
               </div>
-              <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center font-bold border border-emerald-200">
+              <div className="hidden sm:flex w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg items-center justify-center font-bold border border-emerald-200">
                 ✓
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 p-4 rounded-xl text-left flex items-center justify-between shadow-sm">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold">Pendientes de Veredicto (Día)</p>
-                <h3 className="text-2xl font-black text-amber-600 font-mono">{pendingRequestsCount}</h3>
+            <div className="bg-white border border-slate-200 p-3 sm:p-4 rounded-xl text-left flex items-start sm:items-center justify-between gap-2 shadow-sm">
+              <div className="space-y-1 min-w-0">
+                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-normal sm:tracking-widest leading-tight font-bold">Pendientes de Veredicto (Día)</p>
+                <h3 className="text-xl sm:text-2xl font-black text-amber-600 font-mono">{pendingRequestsCount}</h3>
                 <p className="text-[9px] text-slate-500 font-mono">Sin resolver el {filterDate}</p>
               </div>
-              <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center font-bold border border-amber-200">
+              <div className="hidden sm:flex w-10 h-10 bg-amber-50 text-amber-600 rounded-lg items-center justify-center font-bold border border-amber-200">
                 ?
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 p-4 rounded-xl text-left flex items-center justify-between shadow-sm">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold">Clientes Activos (Día)</p>
-                <h3 className="text-2xl font-black text-slate-700 font-mono">{uniqueClients}</h3>
+            <div className="bg-white border border-slate-200 p-3 sm:p-4 rounded-xl text-left flex items-start sm:items-center justify-between gap-2 shadow-sm">
+              <div className="space-y-1 min-w-0">
+                <p className="text-[10px] font-mono text-slate-500 uppercase tracking-normal sm:tracking-widest leading-tight font-bold">Clientes Activos (Día)</p>
+                <h3 className="text-xl sm:text-2xl font-black text-slate-700 font-mono">{uniqueClients}</h3>
                 <p className="text-[9px] text-slate-500 font-mono">Constructoras el {filterDate}</p>
               </div>
-              <div className="w-10 h-10 bg-slate-100 text-slate-700 rounded-lg flex items-center justify-center font-bold border border-slate-200">
+              <div className="hidden sm:flex w-10 h-10 bg-slate-100 text-slate-700 rounded-lg items-center justify-center font-bold border border-slate-200">
                 👥
               </div>
             </div>
           </div>
 
           {/* Calendario Mensual */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-left space-y-4 shadow-sm">
+          <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-6 text-left space-y-3 sm:space-y-4 shadow-sm">
             <div className="border-b border-slate-100 pb-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-800 font-mono uppercase tracking-wider flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-red-600" /> Programación de Obras en Calendario Mensual
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
                   Visualiza todos los servicios aprobados por día. Haz clic en cualquier día para filtrar las obras y ver los puntos agendados.
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 bg-slate-100 p-1.5 rounded-xl border border-slate-200 font-mono text-xs">
+              <div className="flex items-center justify-between w-full sm:w-auto gap-3 bg-slate-100 p-1.5 rounded-xl border border-slate-200 font-mono text-xs">
                 <button
                   type="button"
                   onClick={handlePrevMonth}
@@ -4538,7 +4538,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
             </div>
 
             <div>
-              <div className="grid grid-cols-7 gap-2 mb-2 text-center text-[10px] font-mono font-bold text-slate-600 uppercase tracking-widest bg-slate-100/80 p-2 rounded-lg border border-slate-200">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2 text-center text-[10px] font-mono font-bold text-slate-600 uppercase tracking-normal sm:tracking-widest bg-slate-100/80 py-1.5 sm:p-2 rounded-lg border border-slate-200">
                 <div>Dom</div>
                 <div>Lun</div>
                 <div>Mar</div>
@@ -4548,11 +4548,11 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                 <div>Sáb</div>
               </div>
 
-              <div className="grid grid-cols-7 gap-2">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2">
                 {calendarDays.map((day, idx) => {
                   if (!day.day) {
                     return (
-                      <div key={`empty-${idx}`} className="bg-slate-50 opacity-40 border border-slate-100 rounded-xl min-h-[90px] p-2"></div>
+                      <div key={`empty-${idx}`} className="bg-slate-50 opacity-40 border border-slate-100 rounded-xl min-h-[44px] sm:min-h-[90px] p-1 sm:p-2"></div>
                     );
                   }
 
@@ -4569,7 +4569,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                           setFilterDate(day.dateStr);
                         }
                       }}
-                      className={`bg-white border rounded-xl min-h-[95px] p-2 flex flex-col justify-between transition-all hover:bg-slate-50 cursor-pointer ${
+                      className={`bg-white border rounded-xl min-h-[44px] sm:min-h-[95px] p-1 sm:p-2 flex flex-col justify-between transition-all hover:bg-slate-50 cursor-pointer ${
                         isSelected 
                           ? "border-red-500 ring-2 ring-red-500/10 bg-red-50/10 shadow-sm" 
                           : "border-slate-200"
@@ -4581,15 +4581,15 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                         </span>
                         <div className="flex gap-1">
                           {dayPending.length > 0 && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" title={`${dayPending.length} pendientes`}></span>
+                            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 animate-pulse" title={`${dayPending.length} pendientes`}></span>
                           )}
                           {dayApproved.length > 0 && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" title={`${dayApproved.length} aprobados`}></span>
+                            <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400" title={`${dayApproved.length} aprobados`}></span>
                           )}
                         </div>
                       </div>
 
-                      <div className="mt-1.5 space-y-1 overflow-hidden flex-grow flex flex-col justify-end">
+                      <div className="hidden sm:flex mt-1.5 space-y-1 overflow-hidden flex-grow flex-col justify-end">
                         {dayApproved.slice(0, 4).map((item, subIdx) => (
                           <div
                             key={`${item.id}-${subIdx}`}
@@ -4616,16 +4616,21 @@ export const AdminContent: React.FC<AdminContentProps> = ({
               </div>
             </div>
           </div>
+          {/* ------------------- FIN MODIFICACION ------------------- */}
 
           {/* Planificación agrupada por día */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-left space-y-4 shadow-sm">
+          {/* -------------------------------------
+              MODIFICADO - Gary Choquehuanca
+              Soluciona: Dashboard de solo lectura (sin Aprobar/Rechazar) y total en puntos.
+              ------------------------------------- */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-6 text-left space-y-3 sm:space-y-4 shadow-sm">
             <div className="border-b border-slate-100 pb-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-800 font-mono uppercase tracking-wider flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-red-600" /> Planificación de Obras Agrupadas por Día (Aprobaciones In-Place)
+                  <Calendar className="w-4 h-4 text-red-600" /> Planificación de Obras Agrupadas por Día
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Visualizando y gestionando individualmente cada elemento (tensado, pernos, arriostres) programado para el día seleccionado: <strong className="text-red-700 font-mono bg-red-50 px-2 py-0.5 rounded border border-red-200">{filterDate}</strong>
+                  Vista de solo lectura; para aprobar o rechazar usa Bandeja Recibidos. Día seleccionado: <strong className="text-red-700 font-mono bg-red-50 px-2 py-0.5 rounded border border-red-200">{filterDate}</strong>
                 </p>
               </div>
 
@@ -4647,7 +4652,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {Object.values(clientGroups).map((grp, index) => (
-                  <div key={index} className="bg-white border border-slate-200 rounded-xl p-4.5 space-y-3 flex flex-col justify-between hover:border-red-500 hover:shadow-md transition shadow-sm">
+                  <div key={index} className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4.5 space-y-3 flex flex-col justify-between hover:border-red-500 hover:shadow-md transition shadow-sm">
                     <div className="border-b border-slate-100 pb-2.5">
                       <div className="flex justify-between items-start gap-2">
                         <span className="px-2 py-0.5 text-[8px] font-bold bg-red-50 text-red-700 border border-red-200 rounded uppercase font-mono tracking-wider">
@@ -4675,7 +4680,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                               {renderBadgeHTML(item.estado)}
                             </div>
                             <p className="text-[10px] text-slate-700 font-mono font-medium">
-                              {item.tipo_elemento || "Anclajes"}: <span className="text-red-700 font-extrabold bg-red-50 px-1.5 py-0.5 rounded border border-red-200">{item.cantidad_tensados} pts</span>
+                              {item.tipo_elemento || "Elementos"}: <span className="text-red-700 font-extrabold bg-red-50 px-1.5 py-0.5 rounded border border-red-200">{item.cantidad_tensados} pts</span>
                             </p>
                             {item.nomenclaturas && (
                               <p className="text-[10px] text-slate-700 font-mono bg-white p-1.5 rounded border border-slate-200 break-all" title={item.nomenclaturas}>
@@ -4688,38 +4693,6 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                                 📅 Asistencia ITO: {item.parentRequest.fecha_hora_definitiva}
                               </p>
                             )}
-                            
-                            {/* Botones de acción individual para Admin (Sinergia de Aprobación Individual) */}
-                            {currentUser?.rol === "ADMINISTRADOR" && (
-                              <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-slate-200 justify-end">
-                                {puede(currentUser?.permisos, MODULOS.BANDEJA, "APROBAR") && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateIndividualItemStatus(item, "ACEPTADO")}
-                                  className={`px-2 py-1 rounded text-[9px] font-mono font-bold uppercase cursor-pointer transition ${
-                                    item.estado === "ACEPTADO" || item.estado === "APROBADO"
-                                      ? "bg-emerald-600 text-white font-black shadow-sm"
-                                      : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-300"
-                                  }`}
-                                >
-                                  🟢 APROBAR
-                                </button>
-                                )}
-                                {puede(currentUser?.permisos, MODULOS.BANDEJA, "RECHAZAR") && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateIndividualItemStatus(item, "RECHAZADO")}
-                                  className={`px-2 py-1 rounded text-[9px] font-mono font-bold uppercase cursor-pointer transition ${
-                                    item.estado === "RECHAZADO"
-                                      ? "bg-rose-600 text-white font-black shadow-sm"
-                                      : "bg-white text-rose-700 hover:bg-rose-50 border border-rose-300"
-                                  }`}
-                                >
-                                  🔴 RECHAZAR
-                                </button>
-                                )}
-                              </div>
-                            )}
                           </div>
                         ))}
                       </div>
@@ -4727,13 +4700,14 @@ export const AdminContent: React.FC<AdminContentProps> = ({
 
                     <div className="border-t border-slate-150 pt-2.5 flex justify-between items-center text-xs font-mono">
                       <span className="text-slate-500">Total Puntos de Obra:</span>
-                      <strong className="text-red-600 font-black text-sm">{grp.totalPoints} anclajes</strong>
+                      <strong className="text-red-600 font-black text-sm">{grp.totalPoints} {grp.totalPoints === 1 ? "punto" : "puntos"}</strong>
                     </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
+          {/* ------------------- FIN MODIFICACION ------------------- */}
         </div>
       );
 
@@ -5070,7 +5044,11 @@ export const AdminContent: React.FC<AdminContentProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2 bg-[#090d16] p-2.5 rounded-xl border border-slate-800 text-[11px] font-mono">
+                {/* -------------------------------------
+                    MODIFICADO - Gary Choquehuanca
+                    Soluciona: el rango de fechas de la Planilla no se sale de la pantalla.
+                    ------------------------------------- */}
+                <div className="flex flex-wrap items-center gap-2 bg-[#090d16] p-2.5 rounded-xl border border-slate-800 text-[11px] font-mono">
                   <span className="text-slate-400">Rango:</span>
                   <input
                     type="date"
@@ -5094,6 +5072,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                     </button>
                   )}
                 </div>
+                {/* ------------------- FIN MODIFICACION ------------------- */}
 
                 <button
                   type="button"
@@ -5222,9 +5201,14 @@ export const AdminContent: React.FC<AdminContentProps> = ({
             {/* Formulario de Alta Manual */}
             <div className="xl:col-span-5 bg-[#0d1527] border border-slate-800 rounded-2xl p-6 space-y-4 shadow-lg flex flex-col justify-start">
               <div className="border-b border-slate-800 pb-3">
+                {/* -------------------------------------
+                    MODIFICADO - Gary Choquehuanca
+                    Soluciona: se quita el término "Mandante" de los títulos.
+                    ------------------------------------- */}
                 <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
-                  {editingClient ? "✏️ Editar Perfil de Cliente Mandante" : "👥 Registro Manual de Clientes Mandantes"}
+                  {editingClient ? "✏️ Editar Perfil de Cliente" : "👥 Registro Manual de Clientes"}
                 </h3>
+                {/* ------------------- FIN MODIFICACION ------------------- */}
                 <p className="text-[11px] text-slate-400 mt-1 font-sans">
                   {editingClient
                     ? "Modifica las credenciales, empresa constructora y obras asignadas de este cliente."
@@ -5337,9 +5321,14 @@ export const AdminContent: React.FC<AdminContentProps> = ({
             <div className="xl:col-span-7 bg-[#0d1527] border border-slate-800 rounded-2xl p-6 space-y-4 shadow-lg flex flex-col">
               <div className="border-b border-slate-800 pb-3 flex justify-between items-center">
                 <div>
+                  {/* -------------------------------------
+                      MODIFICADO - Gary Choquehuanca
+                      Soluciona: se quita el término "Mandante" de los títulos.
+                      ------------------------------------- */}
                   <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
-                    <Users className="w-4 h-4 text-sky-400" /> Directorio de Clientes y Proyectos Mandantes
+                    <Users className="w-4 h-4 text-sky-400" /> Directorio de Clientes y Empresas
                   </h3>
+                  {/* ------------------- FIN MODIFICACION ------------------- */}
                   <p className="text-[11px] text-slate-400 mt-1 font-sans">
                     Visualiza todos los representantes de obra y constructores habilitados en el sistema junto a sus proyectos autorizados.
                   </p>

@@ -29,7 +29,7 @@ function guardarEmpresaLocal(usuarioId: number | undefined, email: string | unde
   } catch (_) {}
 }
 
-function obtenerEmpresaLocal(usuarioId: number | undefined, email: string | undefined): string {
+export function obtenerEmpresaLocal(usuarioId: number | undefined, email: string | undefined): string {
   const mapa = leerEmpresasLocal();
   if (usuarioId && mapa[`id:${usuarioId}`]) return mapa[`id:${usuarioId}`];
   if (email && mapa[`email:${email.trim().toLowerCase()}`]) return mapa[`email:${email.trim().toLowerCase()}`];
@@ -172,6 +172,7 @@ export interface UsuarioApi {
   username: string;
   nombre: string;
   email: string;
+  empresa?: string | null; // MODIFICADO - Gary Choquehuanca: campo empresa del usuario
   activo: boolean;
   created_at?: string;
   updated_at?: string;
@@ -182,6 +183,7 @@ export interface UsuarioTensado {
   username: string;
   nombre: string;
   email: string;
+  empresa?: string | null; // MODIFICADO - Gary Choquehuanca: campo empresa del usuario
   rol: { rol_id: number; nombre: string };
 }
 
@@ -235,7 +237,7 @@ async function assertUsuarioTensado(usuarioId: number) {
   }
 }
 
-const mapCliente = (u: { usuario_id: number; nombre: string; email: string; activo: boolean; empresa?: string }) => ({
+const mapCliente = (u: { usuario_id: number; nombre: string; email: string; activo: boolean; empresa?: string | null }) => ({
   id: u.usuario_id,
   nombre: u.nombre,
   correo: u.email,
@@ -265,7 +267,7 @@ export async function apiActivateUser(userId: number) {
 async function crearClienteTensado(data: { nombre: string; correo: string; contrasena: string; empresa?: string; activo: boolean }) {
   const email = data.correo.trim().toLowerCase();
   const empresa = (data.empresa || "").trim();
-  const creado = await authRequest<UsuarioApi & { empresa?: string }>("POST", "/api/usuarios", {
+  const creado = await authRequest<UsuarioApi>("POST", "/api/usuarios", {
     username: email.split("@")[0],
     nombre: data.nombre.trim(),
     email,
@@ -297,7 +299,7 @@ export async function apiSaveAdminClient(payload: any, editingId?: number | null
     };
     if (empresa) body.empresa = empresa;
     if (payload.contrasena && payload.contrasena.trim()) body.password = payload.contrasena.trim();
-    const u = await authRequest<UsuarioApi & { empresa?: string }>("PUT", `/api/usuarios/${editingId}`, body);
+    const u = await authRequest<UsuarioApi>("PUT", `/api/usuarios/${editingId}`, body);
     guardarEmpresaLocal(editingId, body.email, empresa);
     return mapCliente({ ...u, empresa: u.empresa || empresa });
   }
