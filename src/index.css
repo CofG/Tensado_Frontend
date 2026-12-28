@@ -26,6 +26,14 @@
 }
 
 /* Global Body Override (Forces white/light theme) */
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   background-color: #f8fafc !important; /* Modern slate-50 background */
   color: #1e293b !important; /* Charcoal slate-800 */

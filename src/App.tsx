@@ -81,6 +81,7 @@ import {
   type Novedad
 } from "./services/novedades";
 import { GestionObras } from "./components/GestionObras";
+import { AlertBanner } from "./components/AlertBanner";
 
 // Diagnóstico y notificaciones de la API anterior: ocultos (sin equivalente en la API actual)
 const MOSTRAR_FUNCIONES_LEGACY = false;
@@ -1797,6 +1798,7 @@ export default function App() {
       const data = await apiLogin(email, password);
       setToken(data.token);
       setCurrentUser(data.usuario);
+      setSidebarOpen(false);
       if (data?.usuario?.rol === "ADMINISTRADOR") {
         setActiveScreen("admin");
       } else {
@@ -1814,6 +1816,7 @@ export default function App() {
     setCurrentUser(null);
     setToken("");
     setAdminSelected(null);
+    setSidebarOpen(false);
     setActiveScreen("login");
   };
 
@@ -2167,17 +2170,9 @@ export default function App() {
               Formulario de Autoregistro de Constructoras
             </h3>
 
-            {regSuccess && (
-              <div className="p-3 bg-emerald-950/40 border border-emerald-800 text-emerald-400 rounded text-xs leading-relaxed font-mono">
-                ✅ {regSuccess}
-              </div>
-            )}
+            {regSuccess && <AlertBanner variant="success">{regSuccess}</AlertBanner>}
 
-            {regError && (
-              <div className="p-3 bg-red-950/40 border border-red-800 text-rose-400 rounded text-xs font-mono leading-relaxed">
-                ⚠️ {regError}
-              </div>
-            )}
+            {regError && <AlertBanner variant="error">{regError}</AlertBanner>}
 
             <div className="space-y-1">
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Nombre del Solicitante</label>
@@ -2250,11 +2245,7 @@ export default function App() {
         ) : (
           // Vista de login normal
           <form onSubmit={handleLoginSubmit} className="space-y-4">
-            {loginError && (
-              <div className="p-3 bg-red-950/40 border border-red-800 text-rose-400 rounded text-xs font-mono leading-relaxed">
-                ⚠️ {loginError}
-              </div>
-            )}
+            {loginError && <AlertBanner variant="error">{loginError}</AlertBanner>}
 
             <div className="space-y-1">
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Usuario o Correo</label>
@@ -2896,15 +2887,17 @@ export default function App() {
 
   // --- RENDERING CENTRAL DE LA PLATAFORMA ---
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col justify-between">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f8fafc] text-slate-800 font-sans flex flex-col justify-between">
       
       {/* SECCIÓN CABECERA UNIFICADA DE LOGÍSTICA */}
-      <header className="px-6 py-4 bg-gradient-to-r from-red-700 to-red-600 border-b border-red-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
-        <div className="flex items-center gap-3.5">
+      <header className="w-full max-w-full px-4 sm:px-6 py-4 bg-gradient-to-r from-red-700 to-red-600 border-b border-red-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
           {currentUser && (
             <button
+              type="button"
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="md:hidden p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-lg focus:outline-none"
+              className="lg:hidden p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-lg focus:outline-none shrink-0"
+              aria-label="Abrir menú"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -2915,7 +2908,7 @@ export default function App() {
             BJ
           </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 bg-white rounded-full block animate-pulse"></span>
               <h1 className="text-sm md:text-base font-black tracking-wider text-white font-mono uppercase flex items-center flex-wrap gap-2">
@@ -2945,7 +2938,7 @@ export default function App() {
       </header>
 
       {/* CUERPO CENTRAL RESPONSIVO WEB (DASHBOARD) */}
-      <div className="flex-grow flex flex-col md:flex-row w-full max-w-none px-4 md:px-8 xl:px-12 mx-auto">
+      <div className="flex-grow flex flex-col lg:flex-row w-full max-w-full min-w-0 px-4 md:px-8 xl:px-12 mx-auto">
         {currentUser && (
           <Sidebar
             currentUser={currentUser}
@@ -2959,7 +2952,7 @@ export default function App() {
             handleLogout={handleLogout}
           />
         )}
-        <main className="flex-grow p-4 md:p-8 w-full flex flex-col justify-start">
+        <main className="flex-1 min-w-0 max-w-full p-4 md:p-8 flex flex-col justify-start">
           {!currentUser ? (
             renderLogin()
           ) : currentUser?.rol === "CLIENTE" ? (
@@ -3190,15 +3183,47 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const pendingRequestsCount = adminRequests.filter((s) => s.estado === "PENDIENTE").length;
   const pendingUsersCount = pendingUsers.length;
 
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen, setSidebarOpen]);
+
   return (
-    <aside
-      id="app-sidebar"
-      className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0d1527] border-r border-slate-800 transition-transform duration-200 md:translate-x-0 md:static md:h-[calc(100vh-68px)] ${
-        sidebarOpen ? "translate-x-0" : "-translate-x-full"
-      } flex flex-col justify-between`}
-    >
-      <div className="p-5 space-y-6">
-        {/* Resumen del Usuario */}
+    <>
+      {sidebarOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.45)" }}
+          className="fixed inset-0 z-40 lg:hidden transition-opacity duration-200"
+        />
+      )}
+      <aside
+        id="app-sidebar"
+        className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-[#0d1527] border-r border-slate-800 transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:z-auto lg:pointer-events-auto lg:h-[calc(100vh-68px)] ${
+          sidebarOpen ? "translate-x-0 pointer-events-auto" : "-translate-x-full pointer-events-none"
+        } flex flex-col justify-between`}
+      >
+        <div className="p-5 space-y-6">
+          <div className="flex items-center justify-between lg:hidden pb-2 border-b border-slate-800">
+            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
+              Menú
+            </span>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Cerrar menú"
+              style={{ color: "#1e293b" }}
+              className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer shadow-sm"
+            >
+              ✕
+            </button>
+          </div>
+          {/* Resumen del Usuario */}
         <div id="sidebar-user-card" className="bg-[#111827] border border-slate-800 p-3.5 rounded-xl text-left space-y-1.5">
           <p className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1 truncate">
             {isClient ? `🏗️ ${currentUser.empresa || "Cliente"}` : "🛡️ Inspector ITO"}
@@ -3406,7 +3431,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           Cerrar Sesión
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };
 
@@ -3470,21 +3496,21 @@ const BannerNovedadesCliente: React.FC<{ novedades: Novedad[]; onDismiss: () => 
       </div>
       <div className="space-y-2">
         {novedades.map((n) => (
-          <div
+          <AlertBanner
             key={`${n.id}-${n.estado}`}
-            className={`p-3 rounded-xl border text-xs font-mono leading-relaxed font-semibold ${
+            variant={
               n.estado === "ACEPTADO"
-                ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-200"
+                ? "success"
                 : n.estado === "REVERTIDA"
-                ? "bg-amber-950/50 border-amber-500/40 text-amber-200"
-                : "bg-rose-950/50 border-rose-500/40 text-rose-200"
-            }`}
+                ? "warning"
+                : "error"
+            }
           >
-            {n.estado === "ACEPTADO" && `✅ Tu solicitud #${n.id} (${n.nombre_obra}) fue APROBADA para ${n.fecha_confirmada}.`}
-            {n.estado === "RECHAZADO" && `❌ Tu solicitud #${n.id} (${n.nombre_obra}) fue RECHAZADA. Motivo: ${n.motivo || "Sin motivo indicado"}.`}
-            {n.estado === "CANCELADA" && `⚠️ Tu solicitud #${n.id} (${n.nombre_obra}) fue CANCELADA.${n.motivo ? ` Nota: ${n.motivo}` : ""}`}
-            {n.estado === "REVERTIDA" && `↩️ La aprobación de tu solicitud #${n.id} (${n.nombre_obra}) fue revertida y queda PENDIENTE de una nueva revisión.`}
-          </div>
+            {n.estado === "ACEPTADO" && `Tu solicitud #${n.id} (${n.nombre_obra}) fue APROBADA para ${n.fecha_confirmada}.`}
+            {n.estado === "RECHAZADO" && `Tu solicitud #${n.id} (${n.nombre_obra}) fue RECHAZADA. Motivo: ${n.motivo || "Sin motivo indicado"}.`}
+            {n.estado === "CANCELADA" && `Tu solicitud #${n.id} (${n.nombre_obra}) fue CANCELADA.${n.motivo ? ` Nota: ${n.motivo}` : ""}`}
+            {n.estado === "REVERTIDA" && `La aprobación de tu solicitud #${n.id} (${n.nombre_obra}) fue revertida y queda PENDIENTE de una nueva revisión.`}
+          </AlertBanner>
         ))}
       </div>
     </div>
@@ -4622,10 +4648,10 @@ export const AdminContent: React.FC<AdminContentProps> = ({
             <div className="border-b border-slate-100 pb-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-800 font-mono uppercase tracking-wider flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-red-600" /> Planificación de Obras Agrupadas por Día (Aprobaciones In-Place)
+                  <Calendar className="w-4 h-4 text-red-600" /> Planificación de Obras Agrupadas por Día (Solo Lectura)
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Visualizando y gestionando individualmente cada elemento (tensado, pernos, arriostres) programado para el día seleccionado: <strong className="text-red-700 font-mono bg-red-50 px-2 py-0.5 rounded border border-red-200">{filterDate}</strong>
+                  Visualizando individualmente cada elemento (tensado, pernos, arriostres) programado para el día seleccionado: <strong className="text-red-700 font-mono bg-red-50 px-2 py-0.5 rounded border border-red-200">{filterDate}</strong>
                 </p>
               </div>
 
@@ -4689,36 +4715,10 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                               </p>
                             )}
                             
-                            {/* Botones de acción individual para Admin (Sinergia de Aprobación Individual) */}
                             {currentUser?.rol === "ADMINISTRADOR" && (
-                              <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-slate-200 justify-end">
-                                {puede(currentUser?.permisos, MODULOS.BANDEJA, "APROBAR") && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateIndividualItemStatus(item, "ACEPTADO")}
-                                  className={`px-2 py-1 rounded text-[9px] font-mono font-bold uppercase cursor-pointer transition ${
-                                    item.estado === "ACEPTADO" || item.estado === "APROBADO"
-                                      ? "bg-emerald-600 text-white font-black shadow-sm"
-                                      : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-300"
-                                  }`}
-                                >
-                                  🟢 APROBAR
-                                </button>
-                                )}
-                                {puede(currentUser?.permisos, MODULOS.BANDEJA, "RECHAZAR") && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateIndividualItemStatus(item, "RECHAZADO")}
-                                  className={`px-2 py-1 rounded text-[9px] font-mono font-bold uppercase cursor-pointer transition ${
-                                    item.estado === "RECHAZADO"
-                                      ? "bg-rose-600 text-white font-black shadow-sm"
-                                      : "bg-white text-rose-700 hover:bg-rose-50 border border-rose-300"
-                                  }`}
-                                >
-                                  🔴 RECHAZAR
-                                </button>
-                                )}
-                              </div>
+                              <p className="text-[9px] text-slate-400 font-mono italic mt-1 pt-1.5 border-t border-slate-200 text-right">
+                                El dictamen se realiza desde "Bandeja Recibidos".
+                              </p>
                             )}
                           </div>
                         ))}
@@ -4727,7 +4727,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
 
                     <div className="border-t border-slate-150 pt-2.5 flex justify-between items-center text-xs font-mono">
                       <span className="text-slate-500">Total Puntos de Obra:</span>
-                      <strong className="text-red-600 font-black text-sm">{grp.totalPoints} anclajes</strong>
+                      <strong className="text-red-600 font-black text-sm">{grp.totalPoints} puntos</strong>
                     </div>
                   </div>
                 ))}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { AlertBanner } from "./AlertBanner";
 import { crmListOportunidadesTensado, esOportunidadTensado, type Oportunidad } from "../services/apiCrm";
 import { apiListUsuariosTensado, type UsuarioTensado } from "../services/apiService";
 import { MODULOS, puede } from "../services/permisos";
@@ -149,14 +150,8 @@ export const GestionObras: React.FC<{ permisos?: any }> = ({ permisos }) => {
         <p className="text-xs text-slate-400">Crea obras a partir de oportunidades ganadas del CRM.</p>
       </div>
 
-      {error && (
-        <div className="p-3 bg-red-950/40 border border-red-800 text-rose-400 rounded text-xs font-mono">⚠️ {error}</div>
-      )}
-      {mensaje && (
-        <div className="p-3 bg-emerald-950/40 border border-emerald-800 text-emerald-300 rounded text-xs font-mono">
-          ✅ {mensaje}
-        </div>
-      )}
+      {error && <AlertBanner variant="error">{error}</AlertBanner>}
+      {mensaje && <AlertBanner variant="success">{mensaje}</AlertBanner>}
 
       {puedeCrear && (
       <div className="p-4 bg-[#111827]/40 border border-slate-800 rounded-xl space-y-3">
