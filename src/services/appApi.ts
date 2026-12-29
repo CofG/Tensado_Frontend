@@ -6,15 +6,18 @@
 
 import {
   apiLogin as authLogin,
-  apiLogout,
+  apiLogout as authLogout,
   apiGetAdminClients as apiGetClientesBase,
-  apiGetPendingUsers,
+  apiGetPendingUsers as apiGetPendingUsersBase,
   apiActivateUser,
-  apiSaveAdminClient,
+  apiSaveAdminClient as apiSaveAdminClientBase,
   apiRegisterUser,
-  apiListUsuariosTensado
+  apiListUsuariosTensado,
+  guardarEmpresaLocal,
+  obtenerEmpresaLocal
 } from "./apiService";
 import {
+  tensadoGetYo,
   tensadoListObras,
   tensadoListSolicitudes,
   tensadoCrearSolicitud,
@@ -24,26 +27,99 @@ import {
   tensadoListObraUsuarios,
   tensadoAsignarUsuario,
   tensadoRetirarUsuario,
+  tensadoListClientesEmpresas,
+  tensadoGuardarEmpresaCliente,
   type Obra,
   type Solicitud,
   type EstadoSolicitud
 } from "./apiTensado";
+import { limpiarCacheNotificacionesLeidas } from "./novedades";
 
-export {
-  apiLogout,
-  apiGetPendingUsers,
-  apiActivateUser,
-  apiSaveAdminClient,
-  apiRegisterUser
-};
+export { apiActivateUser, apiRegisterUser };
 
 // ---------------------------------------------------------------------------
-// Caché: obras, solicitudes (para saber a qué obra pertenece cada una) y nombres
+// Caché: obras, solicitudes (para saber a qué obra pertenece cada una), nombres y empresas
 // ---------------------------------------------------------------------------
 const obrasById = new Map<number, Obra>();
 const solicitudObra = new Map<number, number>();
 const solicitudesPrevias = new Map<number, any>();
 const nombresUsuarios = new Map<number, string>();
+const emailsUsuarios = new Map<number, string>();
+const empresasUsuarios = new Map<number, string>();
+
+export function apiLogout() {
+  authLogout();
+  obrasById.clear();
+  solicitudObra.clear();
+  solicitudesPrevias.clear();
+  nombresUsuarios.clear();
+  emailsUsuarios.clear();
+  empresasUsuarios.clear();
+  limpiarCacheNotificacionesLeidas();
+}
+
+function extraerMapaEmpresas(raw: unknown): Map<number, string> {
+  const mapa = new Map<number, string>();
+  const agregar = (id: unknown, empresa: unknown) => {
+    const uid = Number(id);
+    const emp = typeof empresa === "string" ? empresa.trim() : "";
+    if (Number.isFinite(uid) && uid > 0 && emp) {
+      mapa.set(uid, emp);
+    }
+  };
+
+  const procesarLista = (lista: unknown[]) => {
+    for (const item of lista) {
+      if (!item || typeof item !== "object") continue;
+      const obj = item as Record<string, any>;
+      agregar(obj.usuario_id ?? obj.id, obj.empresa);
+    }
+  };
+
+  const procesarObjeto = (obj: Record<string, any>) => {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === "string") {
+        agregar(k, v);
+      } else if (v && typeof v === "object") {
+        agregar((v as any).usuario_id ?? k, (v as any).empresa);
+      }
+    }
+  };
+
+  if (Array.isArray(raw)) {
+    procesarLista(raw);
+    return mapa;
+  }
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, any>;
+    const lista = [obj.empresas, obj.items, obj.clientes].find(Array.isArray);
+    if (lista) {
+      procesarLista(lista);
+      return mapa;
+    }
+    if (obj.empresas && typeof obj.empresas === "object") {
+      procesarObjeto(obj.empresas);
+      return mapa;
+    }
+    procesarObjeto(obj);
+  }
+  return mapa;
+}
+
+async function cargarEmpresasClientes(): Promise<Map<number, string>> {
+  try {
+    const raw = await tensadoListClientesEmpresas();
+    const mapa = extraerMapaEmpresas(raw);
+    for (const [uid, emp] of mapa.entries()) {
+      empresasUsuarios.set(uid, emp);
+      guardarEmpresaLocal(uid, emailsUsuarios.get(uid), emp);
+    }
+    return mapa;
+  } catch (_) {
+    // Un cliente puede no tener acceso a este listado o el endpoint puede estar offline
+    return new Map<number, string>();
+  }
+}
 
 async function listarTodo<T>(fetchPage: (skip: number, limit: number) => Promise<T[]>): Promise<T[]> {
   const LIMIT = 100;
@@ -82,7 +158,40 @@ const hhmmss = (h: string) => {
   return v.length === 5 ? `${v}:00` : v;
 };
 
-function resolverTipoElemento(s: Solicitud): { tipo_elemento: string; es_mixto: boolean } {
+function resolverTipoElemento(s: Solicitud): {
+  tipo_elemento: string;
+  tipos_elemento: string[];
+  es_mixto: boolean;
+} {
+  const tipoBackend = typeof s.tipo_elemento === "string" ? s.tipo_elemento.trim() : "";
+  const tiposBackend = Array.isArray(s.tipos_elemento)
+    ? s.tipos_elemento.map((t) => String(t).trim()).filter(Boolean)
+    : [];
+
+  // Priorizar los campos que ya devuelve SolicitudRespuesta desde el backend
+  if (tipoBackend || tiposBackend.length > 0) {
+    const tipoFinal =
+      tipoBackend && !/^mixto$/i.test(tipoBackend)
+        ? tipoBackend
+        : tiposBackend.length > 0
+        ? tiposBackend.join(" / ")
+        : tipoBackend;
+    const tiposFinal =
+      tiposBackend.length > 0
+        ? tiposBackend
+        : tipoFinal
+            .split(/[/,]+/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+    const esMixto = tiposBackend.length > 1 || /[/,]/.test(tipoBackend) || /mixto/i.test(tipoBackend);
+    return {
+      tipo_elemento: tipoFinal,
+      tipos_elemento: tiposFinal,
+      es_mixto: esMixto
+    };
+  }
+
+  // Fallback para respuestas antiguas sin tipo_elemento / tipos_elemento
   const anclajes = s.cantidad_tensados || 0;
   const arriostres = s.cantidad_arrioste || 0;
   const pernos = s.cantidad_pernos || 0;
@@ -99,9 +208,10 @@ function resolverTipoElemento(s: Solicitud): { tipo_elemento: string; es_mixto: 
     if (noms.some((n) => n.startsWith("ARR-"))) tipos.push("Arriostres");
   }
 
-  if (tipos.length === 0) return { tipo_elemento: "Elementos", es_mixto: false };
+  if (tipos.length === 0) return { tipo_elemento: "Elementos", tipos_elemento: [], es_mixto: false };
   return {
     tipo_elemento: tipos.join(" / "),
+    tipos_elemento: tipos,
     es_mixto: tipos.length > 1
   };
 }
@@ -110,19 +220,39 @@ function toInterfaz(s: Solicitud): any {
   const obra = obrasById.get(s.obra_id);
   // La solicitud puede incluir anclajes, arriostres y pernos: la cantidad es el total enviado
   const total = (s.cantidad_tensados || 0) + (s.cantidad_arrioste || 0) + (s.cantidad_pernos || 0);
-  const resumenTipos = `Anclajes ${s.cantidad_tensados || 0} · Arriostres ${s.cantidad_arrioste || 0} · Pernos ${s.cantidad_pernos || 0}`;
-  const { tipo_elemento, es_mixto } = resolverTipoElemento(s);
+  const resumenBackend = typeof s.resumen_elementos === "string" ? s.resumen_elementos.trim() : "";
+  const resumenTipos =
+    resumenBackend ||
+    `Anclajes ${s.cantidad_tensados || 0} · Arriostres ${s.cantidad_arrioste || 0} · Pernos ${s.cantidad_pernos || 0}`;
+  const { tipo_elemento, tipos_elemento, es_mixto } = resolverTipoElemento(s);
+
+  const empresaBackend = (s.empresa || s.empresa_cliente || "").trim();
+  if (empresaBackend) {
+    empresasUsuarios.set(s.solicitado_por_usuario_id, empresaBackend);
+    guardarEmpresaLocal(
+      s.solicitado_por_usuario_id,
+      emailsUsuarios.get(s.solicitado_por_usuario_id),
+      empresaBackend
+    );
+  }
+  const empresaCliente =
+    empresaBackend ||
+    empresasUsuarios.get(s.solicitado_por_usuario_id) ||
+    obtenerEmpresaLocal(s.solicitado_por_usuario_id, emailsUsuarios.get(s.solicitado_por_usuario_id)) ||
+    "";
+
   const item = {
     id: s.solicitud_id,
     cliente_id: s.solicitado_por_usuario_id,
     nombre_cliente: nombresUsuarios.get(s.solicitado_por_usuario_id) || `Cliente #${s.solicitado_por_usuario_id}`,
-    empresa_cliente: "",
+    empresa_cliente: empresaCliente,
     obra_id: s.obra_id,
     nombre_obra: obra?.nombre_obra || `Obra #${s.obra_id}`,
     fecha_tentativa: s.fecha_solicitada,
     hora_tentativa: hhmm(s.hora_solicitada),
     cantidad_tensados: total,
     resumen_tipos: resumenTipos,
+    resumen_elementos: resumenBackend || resumenTipos,
     desglose_elementos: {
       anclajes: s.cantidad_tensados || 0,
       arriostres: s.cantidad_arrioste || 0,
@@ -133,6 +263,7 @@ function toInterfaz(s: Solicitud): any {
     cantidad_pernos: s.cantidad_pernos,
     nomenclaturas: Array.isArray(s.nomenclaturas) ? s.nomenclaturas.join(", ") : s.observaciones_solicitante || "",
     tipo_elemento,
+    tipos_elemento,
     es_mixto,
     tipo_programacion: "Día Único",
     estado: estadoParaInterfaz(s.estado),
@@ -152,10 +283,14 @@ async function cargarSolicitudes(): Promise<any[]> {
   const obras = await obtenerObras();
   try {
     const usuarios = await apiListUsuariosTensado();
-    usuarios.forEach((u) => nombresUsuarios.set(u.usuario_id, u.nombre));
+    usuarios.forEach((u) => {
+      nombresUsuarios.set(u.usuario_id, u.nombre);
+      if (u.email) emailsUsuarios.set(u.usuario_id, u.email);
+    });
   } catch (_) {
     // Un cliente puede no tener acceso al listado de usuarios
   }
+  await cargarEmpresasClientes();
   const listas = await Promise.all(
     obras.map((o) => listarTodo((skip, limit) => tensadoListSolicitudes(o.obra_id, skip, limit)))
   );
@@ -163,16 +298,33 @@ async function cargarSolicitudes(): Promise<any[]> {
 }
 
 // ---------------------------------------------------------------------------
-// Login: además de la sesión, carga las obras del usuario para el formulario
+// Login: además de la sesión, consulta /api/autenticacion/yo (empresa) y obras
 // ---------------------------------------------------------------------------
 export async function apiLogin(identificador: string, password: string) {
   const data = await authLogin(identificador, password);
-  try {
-    const obras = await obtenerObras();
-    data.usuario.obras_asignadas = obras.map((o) => o.nombre_obra);
-  } catch (_) {
-    data.usuario.obras_asignadas = [];
-  }
+  await Promise.all([
+    (async () => {
+      try {
+        const yo = await tensadoGetYo();
+        const empresaYo = (yo?.empresa || "").trim();
+        if (empresaYo) {
+          data.usuario.empresa = empresaYo;
+          empresasUsuarios.set(data.usuario.id, empresaYo);
+          guardarEmpresaLocal(data.usuario.id, data.usuario.correo, empresaYo);
+        }
+      } catch (_) {
+        // Mantiene el valor de authLogin / localStorage como respaldo offline
+      }
+    })(),
+    (async () => {
+      try {
+        const obras = await obtenerObras();
+        data.usuario.obras_asignadas = obras.map((o) => o.nombre_obra);
+      } catch (_) {
+        data.usuario.obras_asignadas = [];
+      }
+    })()
+  ]);
   return data;
 }
 
@@ -366,7 +518,7 @@ export const apiGetClientNotificaciones = async (_clienteId: number) => [] as an
 export const apiMarkNotificationAsRead = noDisponible;
 
 // ---------------------------------------------------------------------------
-// Obras de un cliente (asignaciones en Tensado)
+// Obras y empresas de clientes (asignaciones y empresas en Tensado)
 // ---------------------------------------------------------------------------
 // Todas las obras creadas en Tensado (para elegirlas al dar de alta un cliente)
 export async function apiGetObrasDisponibles(): Promise<Obra[]> {
@@ -400,21 +552,79 @@ export async function apiSyncObrasCliente(usuarioId: number, obraIds: number[]) 
   }
 }
 
-// Listado de clientes con los nombres de las obras a las que tienen acceso (una sola pasada por las obras)
+// Listado de clientes con obras asignadas y empresa real desde Sistema_Tensado
 export async function apiGetAdminClients() {
-  const clientes = await apiGetClientesBase();
-  const obras = await obtenerObras();
+  const [clientes, obras, empresasMap] = await Promise.all([
+    apiGetClientesBase(),
+    obtenerObras(),
+    cargarEmpresasClientes()
+  ]);
   const asignaciones = await Promise.all(
     obras.map(async (o) => ({ obra: o, asign: await tensadoListObraUsuarios(o.obra_id) }))
   );
   const porUsuario = new Map<number, string[]>();
+  const empresaPorObraUsuario = new Map<number, string>();
   for (const { obra, asign } of asignaciones) {
     for (const a of asign) {
+      const empAsign = (a.empresa || "").trim();
+      if (empAsign && !empresaPorObraUsuario.has(a.usuario_id)) {
+        empresaPorObraUsuario.set(a.usuario_id, empAsign);
+      }
       if (!a.activo) continue;
       const lista = porUsuario.get(a.usuario_id) ?? [];
       lista.push(obra.nombre_obra);
       porUsuario.set(a.usuario_id, lista);
     }
   }
-  return clientes.map((c) => ({ ...c, obras_asignadas: porUsuario.get(c.id) ?? [] }));
+  return clientes.map((c) => {
+    const empresaBackend = (empresasMap.get(c.id) || empresaPorObraUsuario.get(c.id) || "").trim();
+    if (empresaBackend) {
+      empresasUsuarios.set(c.id, empresaBackend);
+      guardarEmpresaLocal(c.id, c.correo, empresaBackend);
+    }
+    return {
+      ...c,
+      empresa: empresaBackend || c.empresa || "",
+      obras_asignadas: porUsuario.get(c.id) ?? []
+    };
+  });
+}
+
+// Usuarios pendientes enriquecidos con su empresa desde Sistema_Tensado
+export async function apiGetPendingUsers() {
+  const [pendientes, empresasMap] = await Promise.all([
+    apiGetPendingUsersBase(),
+    cargarEmpresasClientes()
+  ]);
+  return pendientes.map((u) => {
+    const empresaBackend = (empresasMap.get(u.id) || "").trim();
+    if (empresaBackend) {
+      empresasUsuarios.set(u.id, empresaBackend);
+      guardarEmpresaLocal(u.id, u.correo, empresaBackend);
+    }
+    return {
+      ...u,
+      empresa: empresaBackend || u.empresa || ""
+    };
+  });
+}
+
+// Crea o actualiza un cliente y persiste su empresa en Sistema_Tensado (PUT /api/clientes/{usuario_id}/empresa)
+export async function apiSaveAdminClient(payload: any, editingId?: number | null) {
+  const guardado = await apiSaveAdminClientBase(payload, editingId);
+  const empresa = (payload.empresa || "").trim();
+  if (empresa) {
+    empresasUsuarios.set(guardado.id, empresa);
+    guardarEmpresaLocal(guardado.id, guardado.correo, empresa);
+    try {
+      const resp = await tensadoGuardarEmpresaCliente(guardado.id, empresa);
+      const empresaFinal = (resp?.empresa || empresa).trim();
+      empresasUsuarios.set(guardado.id, empresaFinal);
+      guardarEmpresaLocal(guardado.id, guardado.correo, empresaFinal);
+      return { ...guardado, empresa: empresaFinal };
+    } catch (err) {
+      console.warn("No se pudo guardar la empresa en Sistema_Tensado; se mantiene el respaldo local.", err);
+    }
+  }
+  return guardado;
 }

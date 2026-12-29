@@ -78,6 +78,7 @@ import {
   marcarNovedadesVistas,
   construirNotificaciones,
   marcarNotificacionLeida,
+  sincronizarNotificacionesLeidas,
   type Novedad
 } from "./services/novedades";
 import { GestionObras } from "./components/GestionObras";
@@ -151,6 +152,22 @@ export interface FlatUnitItem {
   parentRequest: any;
 }
 
+export const getEffectiveScheduleDateTime = (req: any): { fecha: string; hora: string } => {
+  const estado = String(req?.estado || "").toUpperCase();
+  const esConfirmada = estado === "ACEPTADO" || estado === "APROBADO" || estado === "EJECUTADA";
+  const def = typeof req?.fecha_hora_definitiva === "string" ? req.fecha_hora_definitiva.trim() : "";
+  if (esConfirmada && def) {
+    const match = def.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+    if (match) {
+      return { fecha: match[1], hora: match[2] };
+    }
+  }
+  return {
+    fecha: req?.fecha_tentativa ? String(req.fecha_tentativa).substring(0, 10) : "",
+    hora: req?.hora_tentativa ? String(req.hora_tentativa).substring(0, 5) : "08:00"
+  };
+};
+
 export const getIndividualItemsForDate = (requests: any[], targetDateStr: string): FlatUnitItem[] => {
   const result: FlatUnitItem[] = [];
   const days = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -167,20 +184,21 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
   requests.forEach((req) => {
     const reqFechaTentativa = req.fecha_tentativa ? req.fecha_tentativa.substring(0, 10) : "";
     if (req.tipo_programacion !== "Semana Completa") {
-      if (reqFechaTentativa === targetDateStr) {
+      const effective = getEffectiveScheduleDateTime(req);
+      if (effective.fecha === targetDateStr) {
         result.push({
           id: `single_${req.id}`,
           parentId: req.id,
           nombre_obra: req.nombre_obra,
           nombre_cliente: req.nombre_cliente || "Cliente",
-          empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+          empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Constructora Mandante",
           cliente_id: req.cliente_id,
           tipo_elemento: req.tipo_elemento || "Tensado",
           es_mixto: req.es_mixto,
-          resumen_tipos: req.resumen_tipos,
+          resumen_tipos: req.resumen_tipos || req.resumen_elementos,
           cantidad_tensados: req.cantidad_tensados || 0,
-          fecha_tentativa: reqFechaTentativa,
-          hora_tentativa: req.hora_tentativa || "08:00",
+          fecha_tentativa: effective.fecha,
+          hora_tentativa: effective.hora,
           nomenclaturas: req.nomenclaturas || "",
           estado: req.estado,
           tipo_programacion: "Día Único",
@@ -203,7 +221,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
                   parentId: req.id,
                   nombre_obra: req.nombre_obra,
                   nombre_cliente: req.nombre_cliente || "Cliente",
-                  empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                  empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Constructora Mandante",
                   cliente_id: req.cliente_id,
                   tipo_elemento: el.tipo || "Tensado",
                   cantidad_tensados: el.puntos || 0,
@@ -235,7 +253,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
                   parentId: req.id,
                   nombre_obra: req.nombre_obra,
                   nombre_cliente: req.nombre_cliente || "Cliente",
-                  empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                  empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Constructora Mandante",
                   cliente_id: req.cliente_id,
                   tipo_elemento: el.tipo || "Tensado",
                   cantidad_tensados: el.puntos || 0,
@@ -279,9 +297,11 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
         parentId: req.id,
         nombre_obra: req.nombre_obra,
         nombre_cliente: req.nombre_cliente || "Cliente",
-        empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+        empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Constructora Mandante",
         cliente_id: req.cliente_id,
         tipo_elemento: req.tipo_elemento || "Tensado",
+        es_mixto: req.es_mixto,
+        resumen_tipos: req.resumen_tipos || req.resumen_elementos,
         cantidad_tensados: req.cantidad_tensados || 0,
         fecha_tentativa: reqFechaTentativa,
         hora_tentativa: req.hora_tentativa || "08:00",
@@ -305,7 +325,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
                 parentId: req.id,
                 nombre_obra: req.nombre_obra,
                 nombre_cliente: req.nombre_cliente || "Cliente",
-                empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Constructora Mandante",
                 cliente_id: req.cliente_id,
                 tipo_elemento: el.tipo || "Tensado",
                 cantidad_tensados: el.puntos || 0,
@@ -335,7 +355,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
                 parentId: req.id,
                 nombre_obra: req.nombre_obra,
                 nombre_cliente: req.nombre_cliente || "Cliente",
-                empresa_cliente: req.empresa_cliente || "Constructora Mandante",
+                empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Constructora Mandante",
                 cliente_id: req.cliente_id,
                 tipo_elemento: el.tipo || "Tensado",
                 cantidad_tensados: el.puntos || 0,
@@ -374,10 +394,10 @@ export const getElementBadge = (tipo: string) => {
   }
 
   const norm = (partes[0] || tipo || "").toLowerCase();
-  if (norm.includes("tensado")) {
+  if (norm.includes("tensado") || norm.includes("anclaj")) {
     return (
       <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded font-mono text-[10px] font-bold uppercase tracking-wide inline-flex items-center gap-1">
-        🔗 Tensado
+        🔗 {norm.includes("anclaj") ? "Anclajes" : "Tensado"}
       </span>
     );
   } else if (norm.includes("perno")) {
@@ -914,6 +934,7 @@ export default function App() {
   // Notificaciones en tiempo real (Solo Cliente)
   const [notificaciones, setNotificaciones] = useState<any[]>([]);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [notifVersion, setNotifVersion] = useState(0);
   
   // Formulario de Inicio de Sesión
   const [email, setEmail] = useState("");
@@ -994,24 +1015,31 @@ export default function App() {
   const [adminStatusFilter, setAdminStatusFilter] = useState("TODAS");
   const [adminSearchTerm, setAdminSearchTerm] = useState("");
 
+  const handleFilterDateChange = (newDate: string) => {
+    setFilterDate(newDate);
+    const match = (newDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      setCalendarYear(Number(match[1]));
+      setCalendarMonth(Number(match[2]) - 1);
+    }
+  };
+
   const handlePrevMonth = () => {
-    setCalendarMonth((prev) => {
-      if (prev === 0) {
-        setCalendarYear((y) => y - 1);
-        return 11;
-      }
-      return prev - 1;
-    });
+    if (calendarMonth === 0) {
+      setCalendarMonth(11);
+      setCalendarYear((y) => y - 1);
+    } else {
+      setCalendarMonth((prev) => prev - 1);
+    }
   };
 
   const handleNextMonth = () => {
-    setCalendarMonth((prev) => {
-      if (prev === 11) {
-        setCalendarYear((y) => y + 1);
-        return 0;
-      }
-      return prev + 1;
-    });
+    if (calendarMonth === 11) {
+      setCalendarMonth(0);
+      setCalendarYear((y) => y + 1);
+    } else {
+      setCalendarMonth((prev) => prev + 1);
+    }
   };
 
   const calendarDays = React.useMemo(() => {
@@ -1651,7 +1679,10 @@ export default function App() {
     if (!currentUser) return;
     setClientHistLoading(true);
     try {
-      const data = await apiGetClientSolicitudes(currentUser.id);
+      const [data] = await Promise.all([
+        apiGetClientSolicitudes(currentUser.id),
+        sincronizarNotificacionesLeidas()
+      ]);
       const normalized = data.map((item: any) => ({
         ...item,
         fecha_tentativa: item.fecha_tentativa ? item.fecha_tentativa.substring(0, 10) : ""
@@ -1660,6 +1691,7 @@ export default function App() {
       const notifs = construirNotificaciones(normalized);
       setNotificaciones(notifs);
       setUnreadNotifCount(notifs.filter((n) => !n.leida).length);
+      setNotifVersion((v) => v + 1);
     } catch (e) {
       console.error(e);
     } finally {
@@ -1680,14 +1712,24 @@ export default function App() {
     }
   };
 
-  // Las notificaciones salen de las solicitudes: marcar como leída guarda el estado visto
+  // Las notificaciones salen de las solicitudes: marcar como leída guarda localmente y sincroniza con BD
   const markNotificationAsRead = (notifId: number) => {
     const solicitud = clientHistory.find((s) => s.id === notifId);
     if (!solicitud) return;
-    marcarNotificacionLeida(solicitud);
+    void marcarNotificacionLeida(solicitud);
     const notifs = construirNotificaciones(clientHistory);
     setNotificaciones(notifs);
     setUnreadNotifCount(notifs.filter((n) => !n.leida).length);
+    setNotifVersion((v) => v + 1);
+  };
+
+  // Al pulsar "Entendido" en el banner de novedades, sincroniza con POST /api/notificaciones/leidas
+  const handleDismissNovedades = (novedades: Novedad[]) => {
+    void marcarNovedadesVistas(novedades);
+    const notifs = construirNotificaciones(clientHistory);
+    setNotificaciones(notifs);
+    setUnreadNotifCount(notifs.filter((n) => !n.leida).length);
+    setNotifVersion((v) => v + 1);
   };
 
   const fetchAdminClients = async () => {
@@ -2342,6 +2384,8 @@ export default function App() {
         notificaciones={notificaciones}
         unreadNotifCount={unreadNotifCount}
         markNotificationAsRead={markNotificationAsRead}
+        notifVersion={notifVersion}
+        onDismissNovedades={handleDismissNovedades}
         weeklySchedule={weeklySchedule}
         setWeeklySchedule={setWeeklySchedule}
         dayDrafts={dayDrafts}
@@ -2358,7 +2402,7 @@ export default function App() {
   const renderAdminWeb = () => {
     if (activeTab === "obras") {
       return (
-        <div className="w-full max-w-6xl mx-auto">
+        <div className="w-full min-w-0 max-w-6xl mx-auto">
           <GestionObras permisos={currentUser?.permisos} />
         </div>
       );
@@ -2368,7 +2412,7 @@ export default function App() {
         activeTab={activeTab}
         adminRequests={adminRequests}
         filterDate={filterDate}
-        setFilterDate={setFilterDate}
+        setFilterDate={handleFilterDateChange}
         calendarMonth={calendarMonth}
         calendarYear={calendarYear}
         calendarDays={calendarDays}
@@ -2434,26 +2478,28 @@ export default function App() {
     const isAdmin = currentUser?.rol === "ADMINISTRADOR";
 
     return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 flex items-center justify-center p-4 backdrop-blur-xs">
-        <div className="w-full max-w-6xl bg-[#0d1527] border border-slate-700 rounded-2xl shadow-2xl p-6 text-left space-y-4">
+      <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6 backdrop-blur-xs overflow-hidden">
+        <div className="w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden bg-[#0d1527] border border-slate-700 rounded-2xl shadow-2xl text-left">
           
-          <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-            <div>
+          <div className="shrink-0 flex justify-between items-center border-b border-slate-800 px-4 sm:px-6 py-4">
+            <div className="min-w-0 pr-3">
               <p className="text-[10px] font-mono text-amber-400 uppercase tracking-widest font-bold">EDICIÓN DE PROGRAMACIÓN DE TENSADO</p>
-              <h3 className="text-base font-bold text-white font-mono">
+              <h3 className="text-base font-bold text-white font-mono truncate">
                 Modificar Registro ID No. {editingRequest.id}
               </h3>
             </div>
             <button
               type="button"
               onClick={() => { setEditingRequest(null); setEditingFlatItem(null); }}
-              className="text-slate-400 hover:text-white font-bold text-lg p-1.5 hover:bg-slate-800 rounded-lg transition"
+              className="shrink-0 text-slate-400 hover:text-white font-bold text-lg p-1.5 hover:bg-slate-800 rounded-lg transition cursor-pointer"
             >
               ✕
             </button>
           </div>
 
-          <form onSubmit={handleSaveEdit} className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start text-xs">
+          <form onSubmit={handleSaveEdit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto min-h-0 p-4 sm:p-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start text-xs">
             
             {/* Datos generales: una franja compacta */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 lg:col-span-12 p-4 bg-slate-900/60 rounded-xl border border-slate-800">
@@ -2758,6 +2804,7 @@ export default function App() {
                 {editingRequest?.resumen_tipos && (
                   <p className="text-[11px] text-slate-300 font-mono">Enviado: {editingRequest.resumen_tipos}</p>
                 )}
+                <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
                 {[
                   { tipo: "Tensado", titulo: "Anclajes" },
                   { tipo: "Arriostre", titulo: "Arriostres" },
@@ -2799,6 +2846,7 @@ export default function App() {
                     </div>
                   );
                 })}
+                </div>
               </div>
             )}
 
@@ -2853,18 +2901,21 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 lg:col-span-12">
+              </div>
+            </div>
+
+            <div className="shrink-0 flex flex-wrap justify-end gap-3 px-4 sm:px-6 py-3.5 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => { setEditingRequest(null); setEditingFlatItem(null); }}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold rounded-lg transition font-mono cursor-pointer"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold rounded-lg transition font-mono cursor-pointer text-xs whitespace-nowrap"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={editingLoading}
-                className="px-5 py-2 bg-amber-400 hover:bg-amber-500 text-slate-950 font-black rounded-lg transition font-mono flex items-center gap-1.5 cursor-pointer shadow-md"
+                className="px-5 py-2 bg-amber-400 hover:bg-amber-500 text-slate-950 font-black rounded-lg transition font-mono flex items-center gap-1.5 cursor-pointer shadow-md text-xs whitespace-nowrap"
               >
                 {editingLoading ? (
                   <>
@@ -2965,26 +3016,27 @@ export default function App() {
 
       {/* MODAL DE ESTADO Y DIAGNÓSTICO DE LA API */}
       {showDiagnosticsModal && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-2xl w-full p-6 text-slate-100 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-amber-950/60 border border-amber-800 text-amber-400 rounded-lg">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3 sm:p-6 animate-fade-in overflow-hidden">
+          <div className="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden text-slate-100 shadow-2xl">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-800 px-5 sm:px-6 py-4">
+              <div className="flex items-center gap-2.5 min-w-0 pr-3">
+                <div className="p-2 bg-amber-950/60 border border-amber-800 text-amber-400 rounded-lg shrink-0">
                   <Database className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-base font-bold text-white font-mono uppercase">Estado de la API</h3>
                   <p className="text-xs text-slate-400 break-all">{API_URL_LABEL}</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowDiagnosticsModal(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+                className="shrink-0 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
+            <div className="flex-1 overflow-y-auto min-h-0 px-5 sm:px-6 py-4 space-y-4">
             {diagnosticsLoading ? (
               <div className="py-12 text-center space-y-3">
                 <RefreshCw className="w-8 h-8 text-amber-400 animate-spin mx-auto" />
@@ -3052,19 +3104,20 @@ export default function App() {
                 )}
               </div>
             ) : null}
+            </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+            <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-3.5 border-t border-slate-800">
               <button
                 onClick={runDiagnostics}
                 disabled={diagnosticsLoading}
-                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs flex items-center gap-2 transition cursor-pointer"
+                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs flex items-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${diagnosticsLoading ? "animate-spin" : ""}`} />
                 Actualizar Estado
               </button>
               <button
                 onClick={() => setShowDiagnosticsModal(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg text-xs transition cursor-pointer whitespace-nowrap"
               >
                 Cerrar
               </button>
@@ -3464,6 +3517,8 @@ interface ClientContentProps {
   notificaciones: any[];
   unreadNotifCount: number;
   markNotificationAsRead: (id: number) => void;
+  notifVersion: number;
+  onDismissNovedades: (novedades: Novedad[]) => void;
   weeklySchedule: any;
   setWeeklySchedule: React.Dispatch<React.SetStateAction<any>>;
   dayDrafts: any;
@@ -3519,15 +3574,13 @@ const BannerNovedadesCliente: React.FC<{ novedades: Novedad[]; onDismiss: () => 
 
 // Envuelve la vista del cliente y muestra los avisos solo en la vista principal
 export const ClientContent: React.FC<ClientContentProps> = (props) => {
-  const [versionAvisos, setVersionAvisos] = React.useState(0);
   const novedades = React.useMemo(
     () => calcularNovedades(props.clientHistory),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.clientHistory, versionAvisos]
+    [props.clientHistory, props.notifVersion]
   );
   const descartar = () => {
-    marcarNovedadesVistas(novedades);
-    setVersionAvisos((v) => v + 1);
+    props.onDismissNovedades(novedades);
   };
   const mostrarBannerNovedades = props.activeTab === "nueva_solicitud";
   return (
@@ -3704,6 +3757,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                   <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider font-mono border-b border-slate-800 pb-2">
                     🏷️ Códigos técnicos generados ({["Tensado", "Arriostre", "Perno"].reduce((acc, t) => acc + (cantidadesPorTipo[t] ?? 0), 0)})
                   </p>
+                  <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
                   {[
                     { tipo: "Tensado", titulo: "Anclajes" },
                     { tipo: "Arriostre", titulo: "Arriostres" },
@@ -3742,6 +3796,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -4145,7 +4200,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
               </p>
             </div>
             {unreadNotifCount > 0 && (
-              <span className="self-start sm:self-auto px-3 py-1 bg-rose-500/15 text-rose-300 border border-rose-500/30 rounded-full font-mono text-xs font-bold">
+              <span className="self-start sm:self-auto whitespace-nowrap shrink-0 px-3 py-1 bg-rose-500/15 text-rose-300 border border-rose-500/30 rounded-full font-mono text-xs font-bold">
                 {unreadNotifCount} nuevas
               </span>
             )}
@@ -4157,47 +4212,86 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
             </div>
           ) : (
             <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
-              {notificaciones.map((notif) => (
-                <div
-                  key={notif.id}
-                  onClick={() => { if (!notif.leida) markNotificationAsRead(notif.id); }}
-                  className={`p-4 rounded-xl border transition-all duration-150 ${
-                    notif.leida
-                      ? "bg-[#111827]/40 border-slate-800/80 text-slate-400"
-                      : "bg-[#1e1b4b]/20 border-amber-400/30 text-white cursor-pointer shadow-lg shadow-amber-400/5 hover:border-amber-400/50"
-                  }`}
-                >
-                  <div className="flex justify-between items-start gap-4 text-xs font-mono">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        {!notif.leida && <span className="w-2 h-2 rounded-full bg-amber-400 block animate-ping"></span>}
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                          notif.mensaje.includes("APROBADA") || notif.mensaje.includes("ACEPTADA")
-                            ? "bg-emerald-500/15 text-emerald-400"
-                            : notif.mensaje.includes("RECHAZADA")
-                            ? "bg-rose-500/15 text-rose-400"
-                            : "bg-amber-500/15 text-amber-400"
-                        }`}>
-                          {notif.mensaje.includes("APROBADA") || notif.mensaje.includes("ACEPTADA") ? "APROBACIÓN" : notif.mensaje.includes("RECHAZADA") ? "RECHAZO" : "CAMBIO"}
-                        </span>
-                        <span className="text-slate-500 text-[10px]">{notif.fecha_creacion}</span>
+              {notificaciones.map((notif) => {
+                const esAprobacion = notif.mensaje.includes("APROBADA") || notif.mensaje.includes("ACEPTADA");
+                const esRechazo = notif.mensaje.includes("RECHAZADA");
+                const accentColor = esAprobacion ? "#10B981" : esRechazo ? "#DC2626" : "#D97706";
+                const cardStyle = notif.leida
+                  ? {
+                      backgroundColor: "#F8FAFC",
+                      borderColor: "#E2E8F0",
+                      borderLeftWidth: "4px",
+                      borderLeftColor: "#CBD5E1"
+                    }
+                  : {
+                      backgroundColor: esAprobacion ? "#F0FDF4" : esRechazo ? "#FEF2F2" : "#FFFBEB",
+                      borderColor: esAprobacion ? "#6EE7B7" : esRechazo ? "#FCA5A5" : "#FCD34D",
+                      borderLeftWidth: "4px",
+                      borderLeftColor: accentColor
+                    };
+                const badgeStyle = esAprobacion
+                  ? { backgroundColor: "#D1FAE5", color: "#065F46", border: "1px solid #6EE7B7" }
+                  : esRechazo
+                  ? { backgroundColor: "#FEE2E2", color: "#991B1B", border: "1px solid #FCA5A5" }
+                  : { backgroundColor: "#FEF3C7", color: "#92400E", border: "1px solid #FCD34D" };
+
+                return (
+                  <div
+                    key={notif.id}
+                    onClick={() => { if (!notif.leida) markNotificationAsRead(notif.id); }}
+                    style={cardStyle}
+                    className={`p-4 rounded-xl border transition-all duration-150 ${
+                      notif.leida ? "" : "cursor-pointer shadow-sm"
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 text-xs font-mono">
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!notif.leida && (
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0 inline-block"
+                              style={{ backgroundColor: accentColor }}
+                            ></span>
+                          )}
+                          <span
+                            style={badgeStyle}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded whitespace-nowrap"
+                          >
+                            {esAprobacion ? "APROBACIÓN" : esRechazo ? "RECHAZO" : "CAMBIO"}
+                          </span>
+                          <span
+                            style={{ color: notif.leida ? "#64748B" : "#475569" }}
+                            className="text-[10px] whitespace-nowrap"
+                          >
+                            {notif.fecha_creacion}
+                          </span>
+                        </div>
+                        <p
+                          style={{ color: notif.leida ? "#334155" : "#0F172A" }}
+                          className={`font-sans text-[13px] leading-relaxed break-words ${
+                            notif.leida ? "font-medium" : "font-semibold"
+                          }`}
+                        >
+                          {notif.mensaje}
+                        </p>
                       </div>
-                      <p className="font-sans font-medium text-[13px]">{notif.mensaje}</p>
+                      {!notif.leida && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markNotificationAsRead(notif.id);
+                          }}
+                          style={{ color: "#FFFFFF" }}
+                          className="self-start sm:self-center whitespace-nowrap shrink-0 px-3 py-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 rounded-lg font-sans text-xs font-bold transition cursor-pointer shadow-xs"
+                        >
+                          Marcar como leída
+                        </button>
+                      )}
                     </div>
-                    {!notif.leida && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          markNotificationAsRead(notif.id);
-                        }}
-                        className="px-2 py-1 bg-amber-400 text-slate-950 font-sans text-[10px] font-bold rounded hover:bg-amber-500 transition cursor-pointer"
-                      >
-                        Marcar como leída
-                      </button>
-                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -4334,7 +4428,9 @@ export const AdminContent: React.FC<AdminContentProps> = ({
   // Calcular KPIs de la Obra de forma dinámica según el día seleccionado (filterDate) con items unitarios
   const dayFlatItems = getIndividualItemsForDate(adminRequests, filterDate);
   const totalPoints = dayFlatItems.reduce((sum, item) => sum + (Number(item.cantidad_tensados) || 0), 0);
-  const approvedSchedulesCount = dayFlatItems.filter(item => item.estado === "ACEPTADO" || item.estado === "APROBADO").length;
+  const approvedSchedulesCount = dayFlatItems.filter(
+    (item) => item.estado === "ACEPTADO" || item.estado === "APROBADO" || item.estado === "EJECUTADA"
+  ).length;
   const pendingRequestsCount = dayFlatItems.filter(item => item.estado === "PENDIENTE").length;
   const uniqueClients = Array.from(new Set(dayFlatItems.map(item => item.cliente_id))).length;
 
@@ -4418,13 +4514,18 @@ export const AdminContent: React.FC<AdminContentProps> = ({
     }
   };
 
-  // Alertas críticas globales (Schedules en las próximas 48 horas de la fecha de hoy simulada "2026-06-25")
-  const upcomingAlerts = adminRequests.filter(
-    (item) =>
-      (item.estado === "ACEPTADO" || item.estado === "APROBADO" || item.estado === "PENDIENTE") &&
-      getHoursToScheduled(item.fecha_tentativa, item.hora_tentativa) >= 0 &&
-      getHoursToScheduled(item.fecha_tentativa, item.hora_tentativa) <= 48
-  );
+  // Alertas críticas globales (Schedules en las próximas 48 horas)
+  const upcomingAlerts = adminRequests
+    .map((item) => {
+      const eff = getEffectiveScheduleDateTime(item);
+      return { ...item, _effFecha: eff.fecha, _effHora: eff.hora };
+    })
+    .filter(
+      (item) =>
+        (item.estado === "ACEPTADO" || item.estado === "APROBADO" || item.estado === "PENDIENTE") &&
+        getHoursToScheduled(item._effFecha, item._effHora) >= 0 &&
+        getHoursToScheduled(item._effFecha, item._effHora) <= 48
+    );
 
   // 1. FILTRADO de solicitudes generales en bandeja
   const allFlatRequests = getAllIndividualItems(adminRequests);
@@ -4446,7 +4547,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
     if (!clientGroups[key]) {
       clientGroups[key] = {
         cliente: item.nombre_cliente || "Cliente Desconocido",
-        empresa: item.empresa_cliente || "Constructora Mandante",
+        empresa: (item.empresa_cliente || "").trim() || "Constructora Mandante",
         obra: item.nombre_obra || "Obra sin especificar",
         items: [],
         totalPoints: 0
@@ -4476,7 +4577,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                 {upcomingAlerts.map((alertItem) => (
                   <div key={alertItem.id} className="bg-white p-2 rounded border border-red-200 flex justify-between items-center shadow-xs">
                     <span className="text-slate-800">🏗️ <strong>{alertItem.nombre_obra}</strong> ({alertItem.nombre_cliente} - {alertItem.empresa_cliente})</span>
-                    <span className="text-red-700 font-bold">{alertItem.fecha_tentativa} a las {alertItem.hora_tentativa} hrs ({alertItem.cantidad_tensados} pts)</span>
+                    <span className="text-red-700 font-bold">{alertItem._effFecha} a las {alertItem._effHora} hrs ({alertItem.cantidad_tensados} pts)</span>
                   </div>
                 ))}
               </div>
@@ -4584,7 +4685,9 @@ export const AdminContent: React.FC<AdminContentProps> = ({
 
                   const isSelected = day.dateStr === filterDate;
                   const dayAllItems = getIndividualItemsForDate(adminRequests, day.dateStr || "");
-                  const dayApproved = dayAllItems.filter(item => item.estado === "ACEPTADO" || item.estado === "APROBADO");
+                  const dayApproved = dayAllItems.filter(
+                    (item) => item.estado === "ACEPTADO" || item.estado === "APROBADO" || item.estado === "EJECUTADA"
+                  );
                   const dayPending = dayAllItems.filter(item => item.estado === "PENDIENTE");
 
                   return (
@@ -5320,6 +5423,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
                       onClick={() => {
                         setEditingClient(null);
                         setClientNombre("");
+                        setClientEmpresa("");
                         setClientCorreo("");
                         setClientContrasena("");
                                                 setClientObras([]);

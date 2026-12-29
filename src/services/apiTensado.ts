@@ -36,6 +36,7 @@ export interface ObraUsuario {
   unassigned_at: string | null;
   created_at: string;
   updated_at: string;
+  empresa?: string | null;
 }
 
 export interface Solicitud {
@@ -55,6 +56,11 @@ export interface Solicitud {
   motivo_rechazo: string | null;
   fecha_hora_confirmada: string | null;
   nomenclaturas: string[] | null;
+  empresa?: string | null;
+  empresa_cliente?: string | null;
+  tipo_elemento?: string | null;
+  tipos_elemento?: string[] | null;
+  resumen_elementos?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -80,7 +86,20 @@ export interface PerfilUsuario {
   nombre: string;
   email: string;
   activo: boolean;
+  empresa?: string | null;
 }
+
+export interface ClienteEmpresa {
+  usuario_id: number;
+  empresa: string | null;
+  updated_at?: string | null;
+}
+
+export interface NotificacionesLeidasResponse {
+  claves: string[];
+}
+
+export type MarcarNotificacionesLeidasInput = { claves: string[] } | { clave_notificacion: string };
 
 export interface CrearSolicitudInput {
   fecha_solicitada: string; // YYYY-MM-DD
@@ -122,7 +141,7 @@ function extractErrorMessage(data: any, status: number): string {
 }
 
 async function tensadoRequest<T>(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown
 ): Promise<T> {
@@ -215,3 +234,17 @@ export const tensadoListLogs = (obraId: number, skip = 0, limit = 100) =>
 // Edita una solicitud PENDIENTE (fecha, hora, cantidades y códigos)
 export const tensadoEditarSolicitud = (obraId: number, solicitudId: number, data: EditarSolicitudInput) =>
   tensadoRequest<Solicitud>("PATCH", `/api/obras/${obraId}/solicitudes/${solicitudId}`, data);
+
+// Empresas de clientes (sincronización Web ↔ Mobile)
+export const tensadoListClientesEmpresas = () =>
+  tensadoRequest<ClienteEmpresa[] | Record<string, any>>("GET", "/api/clientes/empresas");
+
+export const tensadoGuardarEmpresaCliente = (usuarioId: number, empresa: string) =>
+  tensadoRequest<ClienteEmpresa>("PUT", `/api/clientes/${usuarioId}/empresa`, { empresa });
+
+// Notificaciones leídas ("Entendido" / "Marcar como leída")
+export const tensadoGetNotificacionesLeidas = () =>
+  tensadoRequest<NotificacionesLeidasResponse>("GET", "/api/notificaciones/leidas");
+
+export const tensadoMarcarNotificacionesLeidas = (data: MarcarNotificacionesLeidasInput) =>
+  tensadoRequest<NotificacionesLeidasResponse | unknown>("POST", "/api/notificaciones/leidas", data);

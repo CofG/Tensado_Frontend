@@ -45,4 +45,5 @@ export async function crmListOportunidadesTensado(): Promise<Oportunidad[]> {
 }
 
 // Filtro de respaldo: la ruta del CRM ya devuelve solo las válidas
-export const esOportunidadTensado = (o: Oportunidad) => o.activo === true && o.probabilidad_pct === 100;
+export const esOportunidadTensado = (o: Oportunidad) =>
+  o.activo === true && Number(o.probabilidad_pct) === 100;

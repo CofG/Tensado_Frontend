@@ -18,7 +18,7 @@ function leerEmpresasLocal(): Record<string, string> {
   }
 }
 
-function guardarEmpresaLocal(usuarioId: number | undefined, email: string | undefined, empresa: string | undefined) {
+export function guardarEmpresaLocal(usuarioId: number | undefined, email: string | undefined, empresa: string | undefined) {
   const emp = (empresa || "").trim();
   if (!emp) return;
   const mapa = leerEmpresasLocal();
@@ -29,7 +29,7 @@ function guardarEmpresaLocal(usuarioId: number | undefined, email: string | unde
   } catch (_) {}
 }
 
-function obtenerEmpresaLocal(usuarioId: number | undefined, email: string | undefined): string {
+export function obtenerEmpresaLocal(usuarioId: number | undefined, email: string | undefined): string {
   const mapa = leerEmpresasLocal();
   if (usuarioId && mapa[`id:${usuarioId}`]) return mapa[`id:${usuarioId}`];
   if (email && mapa[`email:${email.trim().toLowerCase()}`]) return mapa[`email:${email.trim().toLowerCase()}`];
