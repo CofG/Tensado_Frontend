@@ -967,16 +967,21 @@ export default function App() {
   });
   const [horaTentativa, setHoraTentativa] = useState("09:30");
   const [cantidadTensados, setCantidadTensados] = useState("4");
-  // Cantidad de puntos guardada por cada tipo de elemento (se conserva al cambiar de tipo)
+  // Cantidad de puntos del tipo activo (al cambiar o actualizar se resetean los otros dos tipos)
   const [cantidadesPorTipo, setCantidadesPorTipo] = useState<Record<string, number>>({
     Tensado: 0,
     Arriostre: 0,
     Perno: 0
   });
   const setCantidadPorTipo = (tipo: string, valor: number) =>
-    setCantidadesPorTipo((prev) => ({ ...prev, [tipo]: valor }));
-  // Códigos que el usuario editó en la creación, por tipo (posición -> texto)
+    setCantidadesPorTipo({ Tensado: 0, Arriostre: 0, Perno: 0, [tipo]: valor });
+  // Códigos editados del tipo activo en la creación (posición -> texto)
   const [codigosEditados, setCodigosEditados] = useState<Record<string, string[]>>({});
+  const handleSelectTipoElemento = (nuevoTipo: string) => {
+    setTipoElemento(nuevoTipo);
+    setCantidadesPorTipo({ Tensado: 0, Arriostre: 0, Perno: 0 });
+    setCodigosEditados({});
+  };
 
 
   
@@ -1888,20 +1893,16 @@ export default function App() {
       cant = totalPoints;
       nomConcat = JSON.stringify(customElementsList);
     } else {
-      const nAnc = cantidadesPorTipo.Tensado ?? 0;
-      const nArr = cantidadesPorTipo.Arriostre ?? 0;
-      const nPer = cantidadesPorTipo.Perno ?? 0;
-      cant = nAnc + nArr + nPer;
+      const nActivo = cantidadesPorTipo[tipoElemento] ?? 0;
+      cant = nActivo;
       if (cant <= 0) {
-        alert("Indica la cantidad de puntos de al menos un tipo de elemento.");
+        alert("Indica la cantidad de puntos del tipo de elemento seleccionado.");
         return;
       }
-      // Arreglo de textos: lo que el usuario editó, o el código generado si lo dejó vacío
-      const finalesDe = (tipo: string, n: number) =>
-        codigosEditablesPara(tipo, n, codigosEditados[tipo]).map(
-          (c, i) => c.trim() || `${getElementPrefix(tipo)}-${i + 1}`
-        );
-      nomConcat = [...finalesDe("Tensado", nAnc), ...finalesDe("Arriostre", nArr), ...finalesDe("Perno", nPer)];
+      // Arreglo de textos solo para el tipo seleccionado: lo editado o el código generado si quedó vacío
+      nomConcat = codigosEditablesPara(tipoElemento, nActivo, codigosEditados[tipoElemento]).map(
+        (c, i) => c.trim() || `${getElementPrefix(tipoElemento)}-${i + 1}`
+      );
     }
 
     setSendingSchedule(true);
@@ -1953,15 +1954,16 @@ export default function App() {
     }
 
     try {
+      const nActivo = cantidadesPorTipo[tipoElemento] ?? 0;
       await apiCreateSolicitud({
         cliente_id: currentUser.id,
         nombre_obra: nombreObra.trim(),
         fecha_tentativa: fechaTentativa.trim(),
         hora_tentativa: horaTentativa.trim(),
         cantidad_tensados: cant,
-        puntos_anclaje: cantidadesPorTipo.Tensado ?? 0,
-        puntos_arrioste: cantidadesPorTipo.Arriostre ?? 0,
-        puntos_perno: cantidadesPorTipo.Perno ?? 0,
+        puntos_anclaje: tipoElemento === "Tensado" ? nActivo : 0,
+        puntos_arrioste: tipoElemento === "Arriostre" ? nActivo : 0,
+        puntos_perno: tipoElemento === "Perno" ? nActivo : 0,
         nomenclaturas: nomConcat,
         tipo_elemento: tipoProgramacion === "Semana Completa" ? "Varios (Planilla)" : tipoElemento,
         tipo_programacion: tipoProgramacion,
@@ -2362,7 +2364,7 @@ export default function App() {
         nombreObra={nombreObra}
         setNombreObra={setNombreObra}
         tipoElemento={tipoElemento}
-        setTipoElemento={setTipoElemento}
+        setTipoElemento={handleSelectTipoElemento}
         cantidadTensados={cantidadTensados}
         setCantidadTensados={setCantidadTensados}
         cantidadesPorTipo={cantidadesPorTipo}
@@ -3742,39 +3744,40 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
 
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      {tipoElemento === "Tensado" ? "Cantidad de Puntos" : tipoElemento === "Arriostre" ? "Cantidad de Arriostres" : "Cantidad de Pernos"}
+                      {tipoElemento === "Tensado" ? "Cantidad de Anclajes" : tipoElemento === "Arriostre" ? "Cantidad de Arriostres" : "Cantidad de Pernos"}
                     </label>
                     <input
                       type="number"
                       min="1"
                       max="50"
                       value={String(cantidadesPorTipo[tipoElemento] ?? 0)}
-                      onChange={(e) =>
-                        setCantidadPorTipo(tipoElemento, Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0)))
-                      }
+                      onChange={(e) => {
+                        const n = Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0));
+                        setCantidadPorTipo(tipoElemento, n);
+                        setCodigosEditados((prev) => {
+                          const actuales = prev[tipoElemento] ? prev[tipoElemento].slice(0, n) : [];
+                          return n > 0 ? { [tipoElemento]: actuales } : {};
+                        });
+                      }}
                       className="w-full px-3 py-2.5 bg-[#090d16] border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-mono text-xs font-bold"
                     />
                   </div>
                 </div>
 
-                {/* Códigos técnicos por tipo: se conservan al cambiar de tipo */}
-                <div className="p-4 bg-[#090d16] border border-slate-800 rounded-xl space-y-3">
-                  <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider font-mono border-b border-slate-800 pb-2">
-                    🏷️ Códigos técnicos generados ({["Tensado", "Arriostre", "Perno"].reduce((acc, t) => acc + (cantidadesPorTipo[t] ?? 0), 0)})
-                  </p>
-                  <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
-                  {[
-                    { tipo: "Tensado", titulo: "Anclajes" },
-                    { tipo: "Arriostre", titulo: "Arriostres" },
-                    { tipo: "Perno", titulo: "Pernos" }
-                  ].map(({ tipo, titulo }) => {
-                    const n = cantidadesPorTipo[tipo] ?? 0;
-                    const editados = codigosEditados[tipo];
-                    const codigos = codigosEditablesPara(tipo, n, editados);
-                    return (
-                      <div key={tipo} className="space-y-1.5">
+                {/* Códigos técnicos solo del tipo de elemento activo */}
+                {(() => {
+                  const tituloActivo =
+                    tipoElemento === "Tensado" ? "Anclajes" : tipoElemento === "Arriostre" ? "Arriostres" : "Pernos";
+                  const nActivo = cantidadesPorTipo[tipoElemento] ?? 0;
+                  const codigos = codigosEditablesPara(tipoElemento, nActivo, codigosEditados[tipoElemento]);
+                  return (
+                    <div className="p-4 bg-[#090d16] border border-slate-800 rounded-xl space-y-3">
+                      <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider font-mono border-b border-slate-800 pb-2">
+                        🏷️ Códigos técnicos generados ({nActivo})
+                      </p>
+                      <div className="space-y-1.5 max-h-[45vh] overflow-y-auto pr-1">
                         <p className="text-[10px] font-mono text-slate-400 uppercase">
-                          {titulo} ({n})
+                          {tituloActivo} ({nActivo})
                         </p>
                         {codigos.length === 0 ? (
                           <p className="text-[11px] text-slate-600 italic font-sans">Sin puntos indicados.</p>
@@ -3782,15 +3785,15 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             {codigos.map((codigo, idx) => (
                               <input
-                                key={`${tipo}-${idx}`}
+                                key={`${tipoElemento}-${idx}`}
                                 type="text"
                                 value={codigo}
                                 onChange={(e) => {
                                   const valor = e.target.value;
                                   setCodigosEditados((prev) => {
-                                    const lista = [...codigosEditablesPara(tipo, n, prev[tipo])];
+                                    const lista = [...codigosEditablesPara(tipoElemento, nActivo, prev[tipoElemento])];
                                     lista[idx] = valor;
-                                    return { ...prev, [tipo]: lista };
+                                    return { [tipoElemento]: lista };
                                   });
                                 }}
                                 className="w-full px-2 py-1 bg-[#111827] border border-slate-700 rounded text-[11px] font-mono text-slate-200 focus:outline-none focus:border-amber-400"
@@ -3799,10 +3802,9 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                           </div>
                         )}
                       </div>
-                    );
-                  })}
-                  </div>
-                </div>
+                    </div>
+                  );
+                })()}
               </div>
             ) : (
               /* SECCIÓN SEMANA COMPLETA - LOTE PERSONALIZADO DE ELEMENTOS */
@@ -3831,7 +3833,12 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                           value={customElementDraft.tipo}
                           onChange={(e) => {
                             const newTipo = e.target.value;
-                            setCustomElementDraft((prev: any) => ({ ...prev, tipo: newTipo }));
+                            setCustomElementDraft((prev: any) => ({
+                              ...prev,
+                              tipo: newTipo,
+                              conteo: { Tensado: 0, Arriostre: 0, Perno: 0 },
+                              codigos: {}
+                            }));
                           }}
                           className="w-full bg-white border border-slate-300 text-xs text-slate-800 rounded px-2 py-2.5 font-mono focus:outline-none focus:border-red-500 cursor-pointer font-bold"
                         >
@@ -3841,10 +3848,10 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                         </select>
                       </div>
 
-                      {/* Cantidad del tipo seleccionado (se conserva al cambiar de tipo) */}
+                      {/* Cantidad solo del tipo seleccionado (resetea los otros dos) */}
                       <div>
                         <label className="text-[10px] font-mono text-slate-500 uppercase block mb-1 font-bold">
-                          {customElementDraft.tipo === "Tensado" ? "Cantidad de Puntos:" : customElementDraft.tipo === "Arriostre" ? "Cantidad de Arriostres:" : "Cantidad de Pernos:"}
+                          {customElementDraft.tipo === "Tensado" ? "Cantidad de Anclajes:" : customElementDraft.tipo === "Arriostre" ? "Cantidad de Arriostres:" : "Cantidad de Pernos:"}
                         </label>
                         <input
                           type="number"
@@ -3853,10 +3860,15 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                           value={String(customElementDraft.conteo?.[customElementDraft.tipo] ?? 0)}
                           onChange={(e) => {
                             const n = Math.min(100, Math.max(0, parseInt(e.target.value, 10) || 0));
-                            setCustomElementDraft((prev: any) => ({
-                              ...prev,
-                              conteo: { ...(prev.conteo || {}), [prev.tipo]: n }
-                            }));
+                            setCustomElementDraft((prev: any) => {
+                              const prevTipo = prev.tipo;
+                              const actuales = prev.codigos?.[prevTipo] ? prev.codigos[prevTipo].slice(0, n) : [];
+                              return {
+                                ...prev,
+                                conteo: { Tensado: 0, Arriostre: 0, Perno: 0, [prevTipo]: n },
+                                codigos: n > 0 ? { [prevTipo]: actuales } : {}
+                              };
+                            });
                           }}
                           className="w-full bg-white border border-slate-300 text-xs text-slate-800 rounded px-2 py-2.5 font-mono focus:outline-none focus:border-red-500 text-center font-bold"
                         />
@@ -3897,86 +3909,89 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
                       </div>
                     </div>
 
-                    {/* Identificadores interactivos */}
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 shadow-inner">
-                      <label className="text-[9px] font-mono text-red-700 uppercase block font-black">
-                        🏷️ Identificadores por Punto ({["Tensado", "Arriostre", "Perno"].reduce((acc, t) => acc + (customElementDraft.conteo?.[t] ?? 0), 0)}):
-                      </label>
-                      <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1 font-mono">
-                        {[
-                          { tipo: "Tensado", titulo: "Anclajes" },
-                          { tipo: "Arriostre", titulo: "Arriostres" },
-                          { tipo: "Perno", titulo: "Pernos" }
-                        ].map(({ tipo, titulo }) => {
-                          const n = customElementDraft.conteo?.[tipo] ?? 0;
-                          const codigos = codigosEditablesPara(tipo, n, customElementDraft.codigos?.[tipo]);
-                          return (
-                            <div key={tipo} className="space-y-1">
-                              <p className="text-[9px] font-mono text-slate-500 uppercase font-bold">
-                                {titulo} ({n})
-                              </p>
-                              {codigos.length === 0 ? (
-                                <p className="text-[10px] text-slate-400 italic font-sans">Sin puntos indicados.</p>
-                              ) : (
-                                <div className="grid grid-cols-2 gap-2">
-                                  {codigos.map((codigo, idx) => (
-                                    <div key={`${tipo}-${idx}`} className="flex items-center gap-1.5">
-                                      <span className="text-[9px] font-mono text-slate-500">#{idx + 1}:</span>
-                                      <input
-                                        type="text"
-                                        value={codigo}
-                                        onChange={(e) => {
-                                          const valor = e.target.value;
-                                          setCustomElementDraft((prev: any) => {
-                                            const lista = [...codigosEditablesPara(tipo, prev.conteo?.[tipo] ?? 0, prev.codigos?.[tipo])];
-                                            lista[idx] = valor;
-                                            return { ...prev, codigos: { ...(prev.codigos || {}), [tipo]: lista } };
-                                          });
-                                        }}
-                                        className="w-full text-[10px] px-2 py-1 bg-white border border-slate-300 text-slate-800 font-extrabold rounded font-mono focus:outline-none focus:border-red-500"
-                                      />
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    {/* Identificadores interactivos solo del tipo seleccionado */}
+                    {(() => {
+                      const tipoActivo = customElementDraft.tipo;
+                      const tituloActivo =
+                        tipoActivo === "Tensado" ? "Anclajes" : tipoActivo === "Arriostre" ? "Arriostres" : "Pernos";
+                      const nActivo = customElementDraft.conteo?.[tipoActivo] ?? 0;
+                      const codigos = codigosEditablesPara(tipoActivo, nActivo, customElementDraft.codigos?.[tipoActivo]);
+                      return (
+                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 shadow-inner">
+                          <label className="text-[9px] font-mono text-red-700 uppercase block font-black">
+                            🏷️ Identificadores por Punto ({nActivo}):
+                          </label>
+                          <div className="space-y-1 max-h-[220px] overflow-y-auto pr-1 font-mono">
+                            <p className="text-[9px] font-mono text-slate-500 uppercase font-bold">
+                              {tituloActivo} ({nActivo})
+                            </p>
+                            {codigos.length === 0 ? (
+                              <p className="text-[10px] text-slate-400 italic font-sans">Sin puntos indicados.</p>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-2">
+                                {codigos.map((codigo, idx) => (
+                                  <div key={`${tipoActivo}-${idx}`} className="flex items-center gap-1.5">
+                                    <span className="text-[9px] font-mono text-slate-500">#{idx + 1}:</span>
+                                    <input
+                                      type="text"
+                                      value={codigo}
+                                      onChange={(e) => {
+                                        const valor = e.target.value;
+                                        setCustomElementDraft((prev: any) => {
+                                          const t = prev.tipo;
+                                          const lista = [...codigosEditablesPara(t, prev.conteo?.[t] ?? 0, prev.codigos?.[t])];
+                                          lista[idx] = valor;
+                                          return { ...prev, codigos: { [t]: lista } };
+                                        });
+                                      }}
+                                      className="w-full text-[10px] px-2 py-1 bg-white border border-slate-300 text-slate-800 font-extrabold rounded font-mono focus:outline-none focus:border-red-500"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* Botón de Añadir */}
                     <button
                       type="button"
                       onClick={() => {
-                        const conteo = customElementDraft.conteo || {};
+                        const tipoActivo = customElementDraft.tipo;
                         const etiquetas: Record<string, string> = {
                           Tensado: "Tensado de Anclajes",
                           Arriostre: "Arriostre Estructural",
                           Perno: "Perno de Anclaje"
                         };
-                        const tipos = ["Tensado", "Arriostre", "Perno"].filter((t) => (conteo[t] ?? 0) > 0);
-                        const total = tipos.reduce((acc, t) => acc + (conteo[t] ?? 0), 0);
+                        const total = customElementDraft.conteo?.[tipoActivo] ?? 0;
                         if (total <= 0) {
-                          alert("Indica la cantidad de al menos un tipo de elemento.");
+                          alert("Indica la cantidad de puntos del tipo de elemento seleccionado.");
                           return;
                         }
 
-                        // Códigos finales: lo editado (con prefijo si solo escribió el número) o el generado si quedó vacío
-                        const codigosFinales = tipos.flatMap((t) => {
-                          const prefix = getElementPrefix(t);
-                          return codigosEditablesPara(t, conteo[t], customElementDraft.codigos?.[t]).map((c, i) => {
-                            const s = c.trim();
-                            if (!s) return `${prefix}-${i + 1}`;
-                            return isKnownPrefix(s) ? s : `${prefix}-${s}`;
-                          });
+                        // Códigos finales solo del tipo activo: lo editado (con prefijo si solo escribió el número) o el generado
+                        const prefix = getElementPrefix(tipoActivo);
+                        const codigosFinales = codigosEditablesPara(
+                          tipoActivo,
+                          total,
+                          customElementDraft.codigos?.[tipoActivo]
+                        ).map((c, i) => {
+                          const s = c.trim();
+                          if (!s) return `${prefix}-${i + 1}`;
+                          return isKnownPrefix(s) ? s : `${prefix}-${s}`;
                         });
 
                         const newItem = {
                           id: Math.random().toString(36).substring(2, 9),
-                          tipo: tipos.map((t) => etiquetas[t]).join(" + "),
+                          tipo: etiquetas[tipoActivo] || tipoActivo,
                           puntos: total,
-                          conteo: { Tensado: conteo.Tensado ?? 0, Arriostre: conteo.Arriostre ?? 0, Perno: conteo.Perno ?? 0 },
+                          conteo: {
+                            Tensado: tipoActivo === "Tensado" ? total : 0,
+                            Arriostre: tipoActivo === "Arriostre" ? total : 0,
+                            Perno: tipoActivo === "Perno" ? total : 0
+                          },
                           fecha: customElementDraft.fecha || fechaTentativa || new Date().toISOString().split("T")[0],
                           hora: customElementDraft.hora || horaTentativa || "08:00",
                           nomenclaturas: codigosFinales.join(", "),
