@@ -191,7 +191,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
           parentId: req.id,
           nombre_obra: req.nombre_obra,
           nombre_cliente: req.nombre_cliente || "Cliente",
-          empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+          empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
           cliente_id: req.cliente_id,
           tipo_elemento: req.tipo_elemento || "Tensado",
           es_mixto: req.es_mixto,
@@ -221,7 +221,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
                   parentId: req.id,
                   nombre_obra: req.nombre_obra,
                   nombre_cliente: req.nombre_cliente || "Cliente",
-                  empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+                  empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
                   cliente_id: req.cliente_id,
                   tipo_elemento: el.tipo || "Tensado",
                   cantidad_tensados: el.puntos || 0,
@@ -253,7 +253,7 @@ export const getIndividualItemsForDate = (requests: any[], targetDateStr: string
                   parentId: req.id,
                   nombre_obra: req.nombre_obra,
                   nombre_cliente: req.nombre_cliente || "Cliente",
-                  empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+                  empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
                   cliente_id: req.cliente_id,
                   tipo_elemento: el.tipo || "Tensado",
                   cantidad_tensados: el.puntos || 0,
@@ -297,7 +297,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
         parentId: req.id,
         nombre_obra: req.nombre_obra,
         nombre_cliente: req.nombre_cliente || "Cliente",
-        empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+        empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
         cliente_id: req.cliente_id,
         tipo_elemento: req.tipo_elemento || "Tensado",
         es_mixto: req.es_mixto,
@@ -325,7 +325,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
                 parentId: req.id,
                 nombre_obra: req.nombre_obra,
                 nombre_cliente: req.nombre_cliente || "Cliente",
-                empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+                empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
                 cliente_id: req.cliente_id,
                 tipo_elemento: el.tipo || "Tensado",
                 cantidad_tensados: el.puntos || 0,
@@ -355,7 +355,7 @@ export const getAllIndividualItems = (requests: any[]): FlatUnitItem[] => {
                 parentId: req.id,
                 nombre_obra: req.nombre_obra,
                 nombre_cliente: req.nombre_cliente || "Cliente",
-                empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+                empresa_cliente: (req.empresa_cliente || req.empresa || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
                 cliente_id: req.cliente_id,
                 tipo_elemento: el.tipo || "Tensado",
                 cantidad_tensados: el.puntos || 0,
@@ -1092,7 +1092,7 @@ export default function App() {
   };
 
   // -------------------------------------
-  // MODIFICADO - Gary Choquehuanca
+  // MODIFICADO
   // Soluciona: al editar solo se permite un tipo de elemento por solicitud.
   // -------------------------------------
   const tiposConPuntos = ["Tensado", "Arriostre", "Perno"].filter((t) => (editConteo[t] ?? 0) > 0);
@@ -1427,7 +1427,7 @@ export default function App() {
                 const row = [
                   item.id,
                   (item.nombre_cliente || currentUser?.nombre || ""),
-                  (item.empresa_cliente || ""), // MODIFICADO - Gary Choquehuanca: el Excel lleva la empresa de cada cliente
+                  (item.empresa_cliente || ""), // MODIFICADO: el Excel lleva la empresa de cada cliente
                   (item.nombre_obra || ""),
                   el.fecha || item.fecha_tentativa,
                   el.hora || item.hora_tentativa,
@@ -1466,7 +1466,7 @@ export default function App() {
                   const row = [
                     item.id,
                     (item.nombre_cliente || currentUser?.nombre || ""),
-                    (item.empresa_cliente || ""), // MODIFICADO - Gary Choquehuanca: el Excel lleva la empresa de cada cliente
+                    (item.empresa_cliente || ""), // MODIFICADO: el Excel lleva la empresa de cada cliente
                     (item.nombre_obra || ""),
                     item.fecha_tentativa,
                     `${day} - ${el.hora || "08:00"}`,
@@ -1513,7 +1513,7 @@ export default function App() {
         const row = [
           item.id,
           (item.nombre_cliente || currentUser?.nombre || ""),
-          (item.empresa_cliente || ""), // MODIFICADO - Gary Choquehuanca: el Excel lleva la empresa de cada cliente
+          (item.empresa_cliente || ""), // MODIFICADO: el Excel lleva la empresa de cada cliente
           (item.nombre_obra || ""),
           item.fecha_tentativa,
           item.hora_tentativa,
@@ -2530,7 +2530,7 @@ export default function App() {
               </div>
 
               {/* -------------------------------------
-                  MODIFICADO - Gary Choquehuanca
+                  MODIFICADO
                   Soluciona: se elige un tipo y su cantidad, en lugar de llenar los tres.
                   ------------------------------------- */}
               <div>
@@ -2951,7 +2951,7 @@ export default function App() {
       
       {/* SECCIÓN CABECERA UNIFICADA DE LOGÍSTICA */}
       {/* -------------------------------------
-          MODIFICADO - Gary Choquehuanca
+          MODIFICADO
           Soluciona: cabecera compacta en el celular.
           ------------------------------------- */}
       <header className="w-full max-w-full px-4 sm:px-6 py-4 bg-gradient-to-r from-red-700 to-red-600 border-b border-red-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
@@ -4142,7 +4142,7 @@ const ClientContentBase: React.FC<ClientContentProps> = ({
           ) : (
             <>
             {/* -------------------------------------
-                MODIFICADO - Gary Choquehuanca
+                MODIFICADO
                 Soluciona: Mis Solicitudes ordenada en tarjetas en el celular.
                 ------------------------------------- */}
             <div className="md:hidden space-y-3">
@@ -4621,7 +4621,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
     if (!clientGroups[key]) {
       clientGroups[key] = {
         cliente: item.nombre_cliente || "Cliente Desconocido",
-        empresa: (item.empresa_cliente || "").trim() || "Sin empresa registrada", // MODIFICADO - Gary Choquehuanca: sin el texto "Mandante"
+        empresa: (item.empresa_cliente || "").trim() || "Sin empresa registrada", // MODIFICADO: sin el texto "Mandante"
         obra: item.nombre_obra || "Obra sin especificar",
         items: [],
         totalPoints: 0
@@ -4637,7 +4637,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
         <div className="space-y-6 w-full text-left">
           {/* Notificaciones y recordatorios críticos del Administrador */}
           {/* -------------------------------------
-              MODIFICADO - Gary Choquehuanca
+              MODIFICADO
               Soluciona: alerta, tarjetas y calendario compactos en el celular.
               ------------------------------------- */}
           {upcomingAlerts.length > 0 && (
@@ -4827,7 +4827,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
 
           {/* Planificación agrupada por día */}
           {/* -------------------------------------
-              MODIFICADO - Gary Choquehuanca
+              MODIFICADO
               Soluciona: planificación por día compacta en el celular.
               ------------------------------------- */}
           <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-6 text-left space-y-3 sm:space-y-4 shadow-sm">
@@ -5258,7 +5258,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
 
               <div className="flex flex-wrap items-center gap-3">
                 {/* -------------------------------------
-                    MODIFICADO - Gary Choquehuanca
+                    MODIFICADO
                     Soluciona: el rango de fechas de la Planilla no se sale de la pantalla.
                     ------------------------------------- */}
                 <div className="flex flex-wrap items-center gap-2 bg-[#090d16] p-2.5 rounded-xl border border-slate-800 text-[11px] font-mono">
@@ -5415,7 +5415,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
             <div className="xl:col-span-5 bg-[#0d1527] border border-slate-800 rounded-2xl p-6 space-y-4 shadow-lg flex flex-col justify-start">
               <div className="border-b border-slate-800 pb-3">
                 {/* -------------------------------------
-                    MODIFICADO - Gary Choquehuanca
+                    MODIFICADO
                     Soluciona: se quita el término "Mandante" de los títulos.
                     ------------------------------------- */}
                 <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
@@ -5536,7 +5536,7 @@ export const AdminContent: React.FC<AdminContentProps> = ({
               <div className="border-b border-slate-800 pb-3 flex justify-between items-center">
                 <div>
                   {/* -------------------------------------
-                      MODIFICADO - Gary Choquehuanca
+                      MODIFICADO
                       Soluciona: se quita el término "Mandante" de los títulos.
                       ------------------------------------- */}
                   <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">

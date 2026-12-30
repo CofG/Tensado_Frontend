@@ -172,7 +172,7 @@ export interface UsuarioApi {
   username: string;
   nombre: string;
   email: string;
-  empresa?: string | null; // MODIFICADO - Gary Choquehuanca: campo empresa del usuario
+  empresa?: string | null; // MODIFICADO: campo empresa del usuario
   activo: boolean;
   created_at?: string;
   updated_at?: string;
@@ -183,7 +183,7 @@ export interface UsuarioTensado {
   username: string;
   nombre: string;
   email: string;
-  empresa?: string | null; // MODIFICADO - Gary Choquehuanca: campo empresa del usuario
+  empresa?: string | null; // MODIFICADO: campo empresa del usuario
   rol: { rol_id: number; nombre: string };
 }
 

@@ -247,7 +247,7 @@ export const GestionObras: React.FC<{ permisos?: any }> = ({ permisos }) => {
       )}
 
       {/* -------------------------------------
-          MODIFICADO - Gary Choquehuanca
+          MODIFICADO
           Soluciona: Gestión de Obras en tarjetas, sin desfase en el celular.
           ------------------------------------- */}
       <div className="md:hidden space-y-3">
