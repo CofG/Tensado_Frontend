@@ -1077,6 +1077,7 @@ export default function App() {
   const [editHoraTentativa, setEditHoraTentativa] = useState("");
   const [editCantidadTensados, setEditCantidadTensados] = useState("1");
   const [editConteo, setEditConteo] = useState<Record<string, number>>({ Tensado: 0, Arriostre: 0, Perno: 0 });
+  const [editTipoVacio, setEditTipoVacio] = useState("Tensado"); // Tipo elegido mientras la cantidad es 0
   const [editNomenclaturas, setEditNomenclaturas] = useState("");
   const [editNomenclaturasInputs, setEditNomenclaturasInputs] = useState<string[]>([]);
   const [editEstado, setEditEstado] = useState("PENDIENTE");
@@ -1090,17 +1091,23 @@ export default function App() {
     setEditNomenclaturasInputs(codigosPara(editTipoElemento, parseInt(valStr, 10)));
   };
 
+  // -------------------------------------
+  // MODIFICADO - Gary Choquehuanca
+  // Soluciona: al editar solo se permite un tipo de elemento por solicitud.
+  // -------------------------------------
+  const tiposConPuntos = ["Tensado", "Arriostre", "Perno"].filter((t) => (editConteo[t] ?? 0) > 0);
+  // Vacío cuando la solicitud se guardó antes con varios tipos: hay que elegir uno
+  const editTipoActivo = tiposConPuntos.length > 1 ? "" : tiposConPuntos[0] ?? editTipoVacio;
+
   const handleEditConteo = (tipo: string, valor: string) => {
     const n = Math.min(100, Math.max(0, parseInt(valor, 10) || 0));
-    const nuevo = { ...editConteo, [tipo]: n };
-    setEditConteo(nuevo);
-    setEditCantidadTensados(String(nuevo.Tensado + nuevo.Arriostre + nuevo.Perno));
-    setEditNomenclaturasInputs([
-      ...codigosPara("Tensado", nuevo.Tensado),
-      ...codigosPara("Arriostre", nuevo.Arriostre),
-      ...codigosPara("Perno", nuevo.Perno)
-    ]);
+    setEditTipoVacio(tipo);
+    setEditTipoElemento(tipo);
+    setEditConteo({ Tensado: 0, Arriostre: 0, Perno: 0, [tipo]: n });
+    setEditCantidadTensados(String(n));
+    setEditNomenclaturasInputs(codigosPara(tipo, n));
   };
+  // ------------------- FIN MODIFICACION -------------------
 
   const handleStartEdit = (reqItem: any) => {
     const isFlatItem = !!reqItem.parentRequest;
@@ -1311,6 +1318,12 @@ export default function App() {
         }
         finalNomenclaturas = JSON.stringify(editWeeklySchedule);
       } else {
+        // Un solo tipo por solicitud; el administrador puede dictaminar las antiguas con varios tipos
+        if (tiposConPuntos.length === 0 || (tiposConPuntos.length > 1 && currentUser?.rol !== "ADMINISTRADOR")) {
+          alert(tiposConPuntos.length === 0 ? "Indica la cantidad de puntos del tipo de elemento seleccionado." : "Elige un solo tipo de elemento para la solicitud.");
+          setEditingLoading(false);
+          return;
+        }
         finalCantidad = Number(editCantidadTensados) || 1;
         // Vacío -> código generado para esa posición (ANC/ARR/PER según el tipo de la fila)
         const porDefecto = [
@@ -2516,43 +2529,37 @@ export default function App() {
                 />
               </div>
 
+              {/* -------------------------------------
+                  MODIFICADO - Gary Choquehuanca
+                  Soluciona: se elige un tipo y su cantidad, en lugar de llenar los tres.
+                  ------------------------------------- */}
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Anclajes</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipo de Elemento</label>
+                <select
+                  disabled={editTipoProgramacion === "Semana Completa"}
+                  value={editTipoActivo}
+                  onChange={(e) => handleEditConteo(e.target.value, String(editConteo[e.target.value] ?? 0))}
+                  className="w-full px-3 py-2 bg-[#090d16] border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-mono font-bold disabled:opacity-50"
+                >
+                  {editTipoActivo === "" && <option value="" disabled>Varios tipos: elige uno</option>}
+                  <option value="Tensado">Tensado de Anclajes</option>
+                  <option value="Arriostre">Arriostre Estructural</option>
+                  <option value="Perno">Perno de Anclaje</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Cantidad</label>
                 <input
                   type="number"
                   min="0"
                   max="100"
-                  disabled={editTipoProgramacion === "Semana Completa"}
-                  value={editConteo.Tensado ?? 0}
-                  onChange={(e) => handleEditConteo("Tensado", e.target.value)}
+                  disabled={editTipoProgramacion === "Semana Completa" || editTipoActivo === ""}
+                  value={String(editTipoActivo === "" ? tiposConPuntos.reduce((acc, t) => acc + editConteo[t], 0) : editConteo[editTipoActivo] ?? 0)}
+                  onChange={(e) => handleEditConteo(editTipoActivo, e.target.value)}
                   className="w-full px-3 py-2 bg-[#090d16] border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-mono font-bold disabled:opacity-50"
                 />
               </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Arriostres</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  disabled={editTipoProgramacion === "Semana Completa"}
-                  value={editConteo.Arriostre ?? 0}
-                  onChange={(e) => handleEditConteo("Arriostre", e.target.value)}
-                  className="w-full px-3 py-2 bg-[#090d16] border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-mono font-bold disabled:opacity-50"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Pernos</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  disabled={editTipoProgramacion === "Semana Completa"}
-                  value={editConteo.Perno ?? 0}
-                  onChange={(e) => handleEditConteo("Perno", e.target.value)}
-                  className="w-full px-3 py-2 bg-[#090d16] border border-slate-700 text-white rounded-lg focus:outline-none focus:border-amber-400 font-mono font-bold disabled:opacity-50"
-                />
-              </div>
-
+              {/* ------------------- FIN MODIFICACION ------------------- */}
 
               <div className="md:col-span-2">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Rango de Programación</label>
@@ -2811,7 +2818,7 @@ export default function App() {
                   { tipo: "Tensado", titulo: "Anclajes" },
                   { tipo: "Arriostre", titulo: "Arriostres" },
                   { tipo: "Perno", titulo: "Pernos" }
-                ].map(({ tipo, titulo }) => {
+                ].filter(({ tipo }) => tipo === editTipoActivo || (editConteo[tipo] ?? 0) > 0).map(({ tipo, titulo }) => {
                   const n = editConteo[tipo] ?? 0;
                   // editNomenclaturasInputs va en orden Tensado, Arriostre, Perno
                   const offset = tipo === "Tensado" ? 0 : tipo === "Arriostre" ? (editConteo.Tensado ?? 0) : (editConteo.Tensado ?? 0) + (editConteo.Arriostre ?? 0);
