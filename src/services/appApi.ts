@@ -286,6 +286,7 @@ async function cargarSolicitudes(): Promise<any[]> {
     usuarios.forEach((u) => {
       nombresUsuarios.set(u.usuario_id, u.nombre);
       if (u.email) emailsUsuarios.set(u.usuario_id, u.email);
+      if (u.empresa?.trim()) empresasUsuarios.set(u.usuario_id, u.empresa.trim()); // MODIFICADO - Gary Choquehuanca: usa la empresa del usuario si ya viene
     });
   } catch (_) {
     // Un cliente puede no tener acceso al listado de usuarios

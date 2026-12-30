@@ -246,7 +246,51 @@ export const GestionObras: React.FC<{ permisos?: any }> = ({ permisos }) => {
       </div>
       )}
 
-      <div className="bg-[#111827]/40 border border-slate-800 rounded-xl overflow-x-auto w-full min-w-0">
+      {/* -------------------------------------
+          MODIFICADO - Gary Choquehuanca
+          Soluciona: Gestión de Obras en tarjetas, sin desfase en el celular.
+          ------------------------------------- */}
+      <div className="md:hidden space-y-3">
+        {obras.length === 0 && (
+          <p className="p-4 text-center text-xs text-slate-500 border border-slate-200 rounded-xl bg-white">
+            {cargando ? "Cargando obras..." : "Todavía no hay obras."}
+          </p>
+        )}
+        {obras.map((o) => (
+          <article key={o.obra_id} className="obra-card bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs shadow-sm">
+            <div>
+              <p className="font-bold text-sm text-slate-900 leading-tight break-words">{o.nombre_obra}</p>
+              <p className="font-mono text-[11px] text-slate-600">{o.codigo_seguimiento} · Inicio: {o.fecha_inicio_proyecto || "—"}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                aria-label={`Estado de ${o.nombre_obra}`}
+                value={o.estado}
+                onChange={(e) => cambiarEstado(o, e.target.value as EstadoObra)}
+                disabled={!puedeEditar}
+                className="w-full min-w-0 text-xs px-2 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg"
+              >
+                {ESTADOS.map((est) => (
+                  <option key={est} value={est}>
+                    {est}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => seleccionarObra(o)}
+                className={`w-full py-2 rounded-lg border text-xs font-bold cursor-pointer ${
+                  obraSeleccionada?.obra_id === o.obra_id ? "bg-red-600 border-red-600 text-white" : "bg-white border-red-300 text-red-700"
+                }`}
+              >
+                Gestionar
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+      {/* ------------------- FIN MODIFICACION ------------------- */}
+
+      <div className="hidden md:block bg-[#111827]/40 border border-slate-800 rounded-xl overflow-x-auto w-full min-w-0">
         <table className="w-full text-xs font-mono">
           <thead className="text-slate-400 uppercase text-[10px] border-b border-slate-800">
             <tr>
